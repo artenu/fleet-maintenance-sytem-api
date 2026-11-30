@@ -1,0 +1,585 @@
+// FMS — Fleet Maintenance System (PT Armada Lintas Nusantara)
+// Schema v0.2 — own database (Artenu v2.3). See ../../erd_fms_database.md
+// Conventions: models PascalCase, tables/columns snake_case, UUID PK,
+// timestamps timestamptz(3) UTC, business dates @db.Date, money Decimal(18,2),
+// percentages Decimal(5,2), soft delete via deleted_at.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  ADMIN
+  FINANCE
+  POOL_HEAD
+  SURVEYOR
+  MECHANIC
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum VehicleStatus {
+  ACTIVE
+  ON_DUTY
+  MAINTENANCE
+  INACTIVE
+}
+
+enum ContainerSize {
+  FT_20
+  FT_40
+  COMBO
+}
+
+/// FE: "2_AXLE" | "3_AXLE" (14 / 18 wheels incl. head)
+enum AxleConfig {
+  TWO_AXLE
+  THREE_AXLE
+}
+
+enum OdometerSource {
+  HINO
+  MANUAL
+  INSPECTION
+}
+
+enum BrandTier {
+  TIER_1
+  TIER_2
+  TIER_3
+}
+
+enum RetreadStatus {
+  R0
+  R1
+  R2
+  R3
+  AFKIR
+}
+
+/// Head positions H1-H6 + spare S1 belong to the truck; C1-C12 belong to the chassis.
+enum WheelPosition {
+  H1
+  H2
+  H3
+  H4
+  H5
+  H6
+  S1
+  C1
+  C2
+  C3
+  C4
+  C5
+  C6
+  C7
+  C8
+  C9
+  C10
+  C11
+  C12
+}
+
+enum TireLocationType {
+  MOUNTED_HEAD
+  MOUNTED_CHASSIS
+  WAREHOUSE
+  RETREAD
+  DISPOSED
+}
+
+/// AFKIR = unusable (retread_status); final disposition = what happened to it.
+enum TireDisposition {
+  SCRAPPED
+  SOLD
+}
+
+enum TireEventType {
+  PURCHASED
+  RECEIVED_TO_WAREHOUSE
+  INSTALLED
+  REMOVED
+  ROTATED
+  TRANSFERRED
+  SPARE_SWAP
+  INSPECTED
+  PUNCTURE_REPAIRED
+  SENT_TO_RETREAD
+  RETREADED
+  OVERRIDE_APPROVED
+  MARKED_AFKIR
+  DISPOSED_SCRAPPED
+  DISPOSED_SOLD
+}
+
+enum TireHealthStatus {
+  GOOD
+  WARNING
+  CRITICAL
+}
+
+enum ActionRecommendation {
+  KEEP
+  INFLATE
+  ROTATE
+  REPLACE_SERVICE
+}
+
+enum VehicleInspectionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+}
+
+enum InspectionSection {
+  TOOLS_DOCUMENTS
+  FRONT
+  RIGHT_SIDE
+  LEFT_SIDE
+  CABIN
+  LIGHTS
+  CHASSIS
+}
+
+/// Tools/docs: B R H T · Physical components: B RM RB H
+enum ItemCondition {
+  B
+  R
+  H
+  T
+  RM
+  RB
+}
+
+// ============================================================
+// AUTH & AUDIT
+// ============================================================
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String
+  nik          String?
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(VIEWER)
+  status       UserStatus @default(ACTIVE)
+  poolLocation String?    @map("pool_location")
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  refreshTokens RefreshToken[]
+
+  // unique email among non-deleted users: partial index in migration SQL
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  familyId  String    @map("family_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  userAgent String?   @map("user_agent")
+  ipAddress String?   @map("ip_address")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorName   String?  @map("actor_name")
+  actorRole   String?  @map("actor_role")
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  metadata    Json     @default("{}")
+  ipAddress   String?  @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// MASTER: VEHICLES (TRACTOR HEAD) & CHASSIS (Drop & Hook)
+// ============================================================
+
+model Vehicle {
+  id                String        @id @default(uuid()) @db.Uuid
+  unitCode          String        @map("unit_code")
+  plateNumber       String        @map("plate_number")
+  vin               String?
+  brand             String?
+  model             String?
+  productionYear    Int?          @map("production_year")
+  defaultDriverName String?       @map("default_driver_name")
+  operationalStatus VehicleStatus @default(ACTIVE) @map("operational_status")
+  /// ID of the same truck in ATMS (master data sync), if linked
+  externalRef       String?       @map("external_ref")
+  currentChassisId  String?       @map("current_chassis_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  currentChassis     Chassis?            @relation("VehicleCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
+  chassisAssignments ChassisAssignment[]
+  odometerReadings   OdometerReading[]
+  mountedTires       Tire[]              @relation("TireCurrentVehicle")
+  monthlyAudits      MonthlyAudit[]
+  vehicleInspections VehicleInspection[]
+  tireInspections    TireInspection[]
+
+  // unit_code / plate_number unique among non-deleted rows: partial indexes in migration SQL
+  @@map("vehicles")
+}
+
+model Chassis {
+  id                String        @id @default(uuid()) @db.Uuid
+  chassisCode       String        @map("chassis_code")
+  plateNumber       String?       @map("plate_number")
+  containerSize     ContainerSize @default(FT_20) @map("container_size")
+  axleConfig        AxleConfig    @default(TWO_AXLE) @map("axle_config")
+  kirExpiryDate     DateTime?     @map("kir_expiry_date") @db.Date
+  operationalStatus VehicleStatus @default(ACTIVE) @map("operational_status")
+  externalRef       String?       @map("external_ref")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  currentHeads       Vehicle[]           @relation("VehicleCurrentChassis")
+  assignments        ChassisAssignment[]
+  mountedTires       Tire[]              @relation("TireCurrentChassis")
+  vehicleInspections VehicleInspection[]
+
+  // chassis_code unique among non-deleted rows: partial index in migration SQL
+  @@map("chassis")
+}
+
+/// Drop & Hook history. Open assignment = dropped_at IS NULL (max one per vehicle & per chassis).
+model ChassisAssignment {
+  id            String    @id @default(uuid()) @db.Uuid
+  vehicleId     String    @map("vehicle_id") @db.Uuid
+  chassisId     String    @map("chassis_id") @db.Uuid
+  hookedAt      DateTime  @default(now()) @map("hooked_at") @db.Timestamptz(3)
+  hookedByName  String?   @map("hooked_by_name")
+  droppedAt     DateTime? @map("dropped_at") @db.Timestamptz(3)
+  droppedByName String?   @map("dropped_by_name")
+  notes         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  chassis Chassis @relation(fields: [chassisId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, hookedAt(sort: Desc)])
+  @@index([chassisId, hookedAt(sort: Desc)])
+  @@map("chassis_assignments")
+}
+
+model OdometerReading {
+  id            String         @id @default(uuid()) @db.Uuid
+  vehicleId     String         @map("vehicle_id") @db.Uuid
+  readingKm     Int            @map("reading_km")
+  source        OdometerSource
+  readAt        DateTime       @map("read_at") @db.Timestamptz(3)
+  rawPayload    Json?          @map("raw_payload")
+  createdByName String?        @map("created_by_name")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, readAt(sort: Desc)])
+  @@map("odometer_readings")
+}
+
+// ============================================================
+// TIRES
+// ============================================================
+
+model TireBrand {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String
+  tier                BrandTier
+  toleranceMultiplier Decimal   @map("tolerance_multiplier") @db.Decimal(4, 2)
+  standardPrice       Decimal?  @map("standard_price") @db.Decimal(18, 2)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  tires Tire[]
+
+  // name unique among non-deleted rows: partial index in migration SQL
+  @@map("tire_brands")
+}
+
+/// Master record per physical tire + snapshot of its latest state.
+model Tire {
+  id                 String        @id @default(uuid()) @db.Uuid
+  serialNumber       String        @map("serial_number")
+  brandId            String        @map("brand_id") @db.Uuid
+  size               String?
+  treadPattern       String?       @map("tread_pattern")
+  productionYear     Int?          @map("production_year")
+  purchaseDate       DateTime?     @map("purchase_date") @db.Date
+  purchasePrice      Decimal?      @map("purchase_price") @db.Decimal(18, 2)
+  supplierName       String?       @map("supplier_name")
+  warehouseEntryDate DateTime?     @map("warehouse_entry_date") @db.Date
+  firstInstalledAt   DateTime?     @map("first_installed_at") @db.Date
+  expiryDate         DateTime?     @map("expiry_date") @db.Date
+  retreadStatus      RetreadStatus @default(R0) @map("retread_status")
+
+  // current location
+  locationType      TireLocationType @default(WAREHOUSE) @map("location_type")
+  currentVehicleId  String?          @map("current_vehicle_id") @db.Uuid
+  currentChassisId  String?          @map("current_chassis_id") @db.Uuid
+  currentPosition   WheelPosition?   @map("current_position")
+  mountedOdometerKm Int?             @map("mounted_odometer_km")
+  accumulatedKm     Int              @default(0) @map("accumulated_km")
+
+  // latest condition snapshot
+  punctureByCycle     Json      @default("{}") @map("puncture_by_cycle")
+  totalPunctures      Int       @default(0) @map("total_punctures")
+  lastPhysicalPercent Decimal?  @map("last_physical_percent") @db.Decimal(5, 2)
+  lastTreadDepthMm    Decimal?  @map("last_tread_depth_mm") @db.Decimal(5, 2)
+  lastPressurePsi     Decimal?  @map("last_pressure_psi") @db.Decimal(6, 2)
+  lastInspectionDate  DateTime? @map("last_inspection_date") @db.Date
+
+  // mechanic +5.000 KM override (photo in attachments)
+  overrideExtraKm  Int?      @map("override_extra_km")
+  overrideReason   String?   @map("override_reason")
+  overrideByUserId String?   @map("override_by_user_id") @db.Uuid
+  overrideAt       DateTime? @map("override_at") @db.Timestamptz(3)
+
+  // final status (MOM 23)
+  finalDisposition TireDisposition? @map("final_disposition")
+  disposedAt       DateTime?        @map("disposed_at") @db.Date
+  disposalReason   String?          @map("disposal_reason")
+  salePrice        Decimal?         @map("sale_price") @db.Decimal(18, 2)
+  buyerName        String?          @map("buyer_name")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  brand          TireBrand        @relation(fields: [brandId], references: [id])
+  currentVehicle Vehicle?         @relation("TireCurrentVehicle", fields: [currentVehicleId], references: [id], onDelete: SetNull)
+  currentChassis Chassis?         @relation("TireCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
+  events         TireEvent[]
+  inspections    TireInspection[]
+
+  // serial_number unique (non-deleted), one tire per slot, location consistency: SQL in migration
+  @@index([locationType])
+  @@index([currentVehicleId])
+  @@index([currentChassisId])
+  @@map("tires")
+}
+
+/// Append-only lifecycle log (MOM 23). Never updated or deleted.
+model TireEvent {
+  id                  String            @id @default(uuid()) @db.Uuid
+  tireId              String            @map("tire_id") @db.Uuid
+  eventType           TireEventType     @map("event_type")
+  eventDate           DateTime          @map("event_date") @db.Date
+  fromLocationType    TireLocationType? @map("from_location_type")
+  fromVehicleId       String?           @map("from_vehicle_id") @db.Uuid
+  fromChassisId       String?           @map("from_chassis_id") @db.Uuid
+  fromPosition        WheelPosition?    @map("from_position")
+  toLocationType      TireLocationType? @map("to_location_type")
+  toVehicleId         String?           @map("to_vehicle_id") @db.Uuid
+  toChassisId         String?           @map("to_chassis_id") @db.Uuid
+  toPosition          WheelPosition?    @map("to_position")
+  plateNumberSnapshot String?           @map("plate_number_snapshot")
+  unitCodeSnapshot    String?           @map("unit_code_snapshot")
+  odometerKm          Int?              @map("odometer_km")
+  kmDelta             Int?              @map("km_delta")
+  physicalPercent     Decimal?          @map("physical_percent") @db.Decimal(5, 2)
+  retreadStatusBefore RetreadStatus?    @map("retread_status_before")
+  retreadStatusAfter  RetreadStatus?    @map("retread_status_after")
+  retreadCycle        RetreadStatus?    @map("retread_cycle")
+  amount              Decimal?          @db.Decimal(18, 2)
+  referenceType       String?           @map("reference_type")
+  referenceId         String?           @map("reference_id") @db.Uuid
+  notes               String?
+  actorUserId         String?           @map("actor_user_id") @db.Uuid
+  actorName           String?           @map("actor_name")
+  actorRole           String?           @map("actor_role")
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tire Tire @relation(fields: [tireId], references: [id], onDelete: Restrict)
+
+  @@index([tireId, eventDate])
+  @@index([eventType])
+  @@map("tire_events")
+}
+
+model TireInspection {
+  id                    String                @id @default(uuid()) @db.Uuid
+  tireId                String                @map("tire_id") @db.Uuid
+  monthlyAuditId        String?               @map("monthly_audit_id") @db.Uuid
+  vehicleId             String?               @map("vehicle_id") @db.Uuid
+  chassisId             String?               @map("chassis_id") @db.Uuid
+  position              WheelPosition?
+  inspectionDate        DateTime              @map("inspection_date") @db.Date
+  odometerKm            Int?                  @map("odometer_km")
+  physicalPercent       Decimal               @map("physical_percent") @db.Decimal(5, 2)
+  treadDepthMm          Decimal?              @map("tread_depth_mm") @db.Decimal(5, 2)
+  pressurePsi           Decimal?              @map("pressure_psi") @db.Decimal(6, 2)
+  retreadStatusObserved RetreadStatus?        @map("retread_status_observed")
+  visualDamages         Json                  @default("[]") @map("visual_damages")
+  punctureByCycle       Json                  @default("{}") @map("puncture_by_cycle")
+  healthStatus          TireHealthStatus?     @map("health_status")
+  ruleViolations        Json                  @default("[]") @map("rule_violations")
+  ruleWarnings          Json                  @default("[]") @map("rule_warnings")
+  actionRecommendation  ActionRecommendation? @map("action_recommendation")
+  notes                 String?
+  inspectorUserId       String?               @map("inspector_user_id") @db.Uuid
+  inspectorName         String?               @map("inspector_name")
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tire         Tire          @relation(fields: [tireId], references: [id], onDelete: Restrict)
+  monthlyAudit MonthlyAudit? @relation(fields: [monthlyAuditId], references: [id], onDelete: SetNull)
+  vehicle      Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@index([tireId, inspectionDate(sort: Desc)])
+  @@index([monthlyAuditId])
+  @@map("tire_inspections")
+}
+
+// ============================================================
+// MONTHLY AUDIT (MOM 21 #1) & VEHICLE INSPECTION (BAP)
+// ============================================================
+
+/// One row per vehicle per calendar month. Status is derived from dates, not stored.
+model MonthlyAudit {
+  id                           String    @id @default(uuid()) @db.Uuid
+  vehicleId                    String    @map("vehicle_id") @db.Uuid
+  /// First day of the audit month, e.g. 2026-11-01
+  periodMonth                  DateTime  @map("period_month") @db.Date
+  dueDate                      DateTime  @map("due_date") @db.Date
+  rescheduledTo                DateTime? @map("rescheduled_to") @db.Date
+  rescheduleReason             String?   @map("reschedule_reason")
+  rescheduledByUserId          String?   @map("rescheduled_by_user_id") @db.Uuid
+  rescheduleCount              Int       @default(0) @map("reschedule_count")
+  tireInspectionCompletedAt    DateTime? @map("tire_inspection_completed_at") @db.Timestamptz(3)
+  vehicleInspectionCompletedAt DateTime? @map("vehicle_inspection_completed_at") @db.Timestamptz(3)
+  completedAt                  DateTime? @map("completed_at") @db.Timestamptz(3)
+  surveyorUserId               String?   @map("surveyor_user_id") @db.Uuid
+  surveyorName                 String?   @map("surveyor_name")
+  createdAt                    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  vehicle            Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  tireInspections    TireInspection[]
+  vehicleInspections VehicleInspection[]
+
+  @@unique([vehicleId, periodMonth])
+  @@index([periodMonth])
+  @@map("monthly_audits")
+}
+
+model VehicleInspection {
+  id               String                  @id @default(uuid()) @db.Uuid
+  /// Business document number, generated by the backend (e.g. BAP/2026/11/0001)
+  inspectionNumber String                  @unique @map("inspection_number")
+  vehicleId        String                  @map("vehicle_id") @db.Uuid
+  chassisId        String?                 @map("chassis_id") @db.Uuid
+  monthlyAuditId   String?                 @map("monthly_audit_id") @db.Uuid
+  inspectedAt      DateTime                @map("inspected_at") @db.Timestamptz(3)
+  odometerKm       Int?                    @map("odometer_km")
+  locationName     String?                 @map("location_name")
+  driverName       String?                 @map("driver_name")
+  mechanicName     String?                 @map("mechanic_name")
+  verifierUserId   String?                 @map("verifier_user_id") @db.Uuid
+  verifierName     String?                 @map("verifier_name")
+  batteryChecks    Json                    @default("{}") @map("battery_checks")
+  overallNotes     String?                 @map("overall_notes")
+  isFitForDispatch Boolean?                @map("is_fit_for_dispatch")
+  totalDefects     Int                     @default(0) @map("total_defects")
+  status           VehicleInspectionStatus @default(DRAFT)
+  submittedAt      DateTime?               @map("submitted_at") @db.Timestamptz(3)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?               @map("deleted_at") @db.Timestamptz(3)
+
+  vehicle      Vehicle                 @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  chassis      Chassis?                @relation(fields: [chassisId], references: [id], onDelete: SetNull)
+  monthlyAudit MonthlyAudit?           @relation(fields: [monthlyAuditId], references: [id], onDelete: SetNull)
+  items        VehicleInspectionItem[]
+
+  @@index([vehicleId, inspectedAt(sort: Desc)])
+  @@index([monthlyAuditId])
+  @@map("vehicle_inspections")
+}
+
+model VehicleInspectionItem {
+  id                  String            @id @default(uuid()) @db.Uuid
+  vehicleInspectionId String            @map("vehicle_inspection_id") @db.Uuid
+  section             InspectionSection
+  itemCode            String            @map("item_code")
+  itemLabel           String            @map("item_label")
+  condition           ItemCondition
+  documentExpiryDate  DateTime?         @map("document_expiry_date") @db.Date
+  notes               String?
+
+  vehicleInspection VehicleInspection @relation(fields: [vehicleInspectionId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleInspectionId, itemCode])
+  @@map("vehicle_inspection_items")
+}
+
+/// Per-year document number counters (BAP etc.), incremented inside a transaction.
+model DocumentSequence {
+  key       String   @id
+  lastValue Int      @default(0) @map("last_value")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("document_sequences")
+}
+
+// ============================================================
+// FILES
+// ============================================================
+
+/// Polymorphic file metadata. entity_type: tire_inspection | tire_override | vehicle_inspection | tire_event
+model Attachment {
+  id               String    @id @default(uuid()) @db.Uuid
+  entityType       String    @map("entity_type")
+  entityId         String    @map("entity_id") @db.Uuid
+  category         String
+  originalName     String    @map("original_name")
+  storedName       String    @unique @map("stored_name")
+  mimeType         String    @map("mime_type")
+  sizeBytes        Int       @map("size_bytes")
+  uploadedByUserId String?   @map("uploaded_by_user_id") @db.Uuid
+  uploadedByName   String?   @map("uploaded_by_name")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@map("attachments")
+}

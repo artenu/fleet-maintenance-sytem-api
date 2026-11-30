@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"c:/Users/user/Documents/Arta Teknologi/fleet maintenance system/.claude/hooks/fe-sync-check.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

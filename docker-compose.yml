@@ -1,0 +1,24 @@
+# Development database for the FMS backend.
+# Usage: docker compose up -d   (reads POSTGRES_* from .env)
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: UTC
+    ports:
+      - "5434:5432"
+    volumes:
+      - fms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  fms_pgdata:
