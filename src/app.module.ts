@@ -4,10 +4,15 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.validation.js';
+import { AuditLogsModule } from './modules/audit-logs/audit-logs.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { FleetModule } from './modules/fleet/fleet.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
-const isProduction = process.env.NODE_ENV === 'production';
+const env = process.env.NODE_ENV;
+const isProduction = env === 'production';
 
 @Module({
   imports: [
@@ -18,10 +23,11 @@ const isProduction = process.env.NODE_ENV === 'production';
     }),
     LoggerModule.forRoot({
       pinoHttp: {
-        level: isProduction ? 'info' : 'debug',
-        transport: isProduction
-          ? undefined
-          : { target: 'pino-pretty', options: { singleLine: true } },
+        level: env === 'test' ? 'silent' : isProduction ? 'info' : 'debug',
+        transport:
+          isProduction || env === 'test'
+            ? undefined
+            : { target: 'pino-pretty', options: { singleLine: true } },
         // never log credentials or tokens (Artenu v2.3 §10.4 / §13.3)
         redact: [
           'req.headers.authorization',
@@ -33,8 +39,16 @@ const isProduction = process.env.NODE_ENV === 'production';
     // default rate limit; sensitive endpoints (login) set stricter limits
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     PrismaModule,
+    AuditLogsModule,
     HealthModule,
+    UsersModule,
+    AuthModule,
+    FleetModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    // Registered with useExisting so tests can override it (overrideProvider(ThrottlerGuard)).
+    ThrottlerGuard,
+    { provide: APP_GUARD, useExisting: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

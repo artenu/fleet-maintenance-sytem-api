@@ -1,0 +1,1997 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Cek status API dan koneksi database",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "UsersController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UserRole"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/UserStatus"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Cari nama, email, atau NIK",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar pengguna (paginasi, filter role/status, pencarian)",
+        "tags": [
+          "Users"
+        ]
+      },
+      "post": {
+        "operationId": "UsersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buat pengguna baru",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "operationId": "UsersController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detail pengguna",
+        "tags": [
+          "Users"
+        ]
+      },
+      "patch": {
+        "operationId": "UsersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ubah nama, role, NIK, atau lokasi pool",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Mengembalikan access token di body dan refresh token di cookie httpOnly `fms_refresh`. Maks. 5 percobaan per menit per IP.",
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Login dengan email & password",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "description": "Panggil saat aplikasi dimuat dan saat menerima 401. Refresh token dirotasi setiap dipakai; token lama yang dipakai ulang membatalkan seluruh sesi.",
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "fms_refresh": []
+          }
+        ],
+        "summary": "Perbarui access token memakai refresh token cookie",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "fms_refresh": []
+          }
+        ],
+        "summary": "Logout: batalkan sesi refresh token dan hapus cookie",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Data akun yang sedang login",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "description": "Semua sesi di perangkat lain dibatalkan; perangkat ini mendapat sesi baru.",
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ganti password sendiri",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/deactivate": {
+      "post": {
+        "operationId": "UserAccessController_deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Nonaktifkan pengguna (semua sesinya langsung dibatalkan)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/activate": {
+      "post": {
+        "operationId": "UserAccessController_activate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Aktifkan kembali pengguna",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/reset-password": {
+      "post": {
+        "operationId": "UserAccessController_resetPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reset password pengguna (semua sesinya dibatalkan)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/vehicles": {
+      "get": {
+        "operationId": "VehiclesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Cari kode unit, plat, VIN, atau supir",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleStatus"
+            }
+          },
+          {
+            "name": "coupling",
+            "required": false,
+            "in": "query",
+            "description": "COUPLED = sedang menggandeng sasis",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COUPLED",
+                "BOBTAIL"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar truk (filter status, COUPLED/BOBTAIL, pencarian)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      },
+      "post": {
+        "operationId": "VehiclesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tambah truk (Admin)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}": {
+      "get": {
+        "operationId": "VehiclesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detail truk + sasis yang digandeng + odometer terakhir",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      },
+      "patch": {
+        "operationId": "VehiclesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ubah data truk (Admin)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      },
+      "delete": {
+        "operationId": "VehiclesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hapus truk (soft delete; ditolak jika masih menggandeng sasis atau ada ban terpasang)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}/hook": {
+      "post": {
+        "operationId": "VehiclesController_hook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HookChassisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gandeng sasis ke truk (Drop & Hook)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}/drop": {
+      "post": {
+        "operationId": "VehiclesController_drop",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DropChassisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lepas sasis dari truk (truk menjadi Bobtail)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}/chassis-history": {
+      "get": {
+        "operationId": "VehiclesController_chassisHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat Drop & Hook truk",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}/odometer-readings": {
+      "get": {
+        "operationId": "VehiclesController_odometerReadings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat pembacaan odometer (terbaru dulu)",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      },
+      "post": {
+        "description": "Dipakai jika data Hino Connect belum tersedia. Nilai tidak boleh mundur dari pembacaan sebelumnya (409).",
+        "operationId": "VehiclesController_createOdometerReading",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOdometerReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OdometerReadingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Catat odometer manual",
+        "tags": [
+          "Vehicles (Tractor Head)"
+        ]
+      }
+    },
+    "/api/v1/chassis": {
+      "get": {
+        "operationId": "ChassisController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Cari kode atau plat sasis",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleStatus"
+            }
+          },
+          {
+            "name": "axleConfig",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AxleConfig"
+            }
+          },
+          {
+            "name": "containerSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ContainerSize"
+            }
+          },
+          {
+            "name": "attached",
+            "required": false,
+            "in": "query",
+            "description": "true = sedang digandeng truk, false = di pool",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar sasis (filter status, sumbu, ukuran, sedang digandeng)",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      },
+      "post": {
+        "operationId": "ChassisController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChassisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChassisResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tambah sasis (Admin)",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      }
+    },
+    "/api/v1/chassis/{id}": {
+      "get": {
+        "operationId": "ChassisController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChassisResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detail sasis + truk yang menggandeng",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      },
+      "patch": {
+        "description": "Mengubah 3 sumbu → 2 sumbu ditolak (409) jika masih ada ban di posisi C9–C12.",
+        "operationId": "ChassisController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChassisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChassisResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ubah data sasis (Admin)",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      },
+      "delete": {
+        "operationId": "ChassisController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hapus sasis (soft delete; ditolak jika sedang digandeng atau ada ban terpasang)",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      }
+    },
+    "/api/v1/chassis/{id}/assignment-history": {
+      "get": {
+        "operationId": "ChassisController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat truk yang pernah menggandeng sasis ini",
+        "tags": [
+          "Chassis (Trailer)"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FMS API — Fleet Maintenance System",
+    "description": "Backend FMS PT Armada Lintas Nusantara. Semua response sukses: { success, message, data, meta? }; error: { success: false, message, errors? }. Login di POST /api/v1/auth/login, lalu kirim header Authorization: Bearer <accessToken>.",
+    "version": "0.2.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fms_refresh"
+      }
+    },
+    "schemas": {
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "ADMIN",
+          "FINANCE",
+          "POOL_HEAD",
+          "SURVEYOR",
+          "MECHANIC",
+          "VIEWER"
+        ]
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "INACTIVE"
+        ]
+      },
+      "CreateUserDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "email": {
+            "type": "string",
+            "example": "budi.santoso@aln.co.id"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "example": "P@ssw0rd-Kuat"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
+          },
+          "nik": {
+            "type": "string",
+            "example": "SRV-2026-042"
+          },
+          "poolLocation": {
+            "type": "string",
+            "example": "Pool Cakung - Jakarta Timur"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password",
+          "role"
+        ]
+      },
+      "UpdateUserDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
+          },
+          "nik": {
+            "type": "string",
+            "example": "SRV-2026-042"
+          },
+          "poolLocation": {
+            "type": "string",
+            "example": "Pool Cakung - Jakarta Timur"
+          }
+        }
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@fms.local"
+          },
+          "password": {
+            "type": "string",
+            "example": "password-anda"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "email": {
+            "type": "string",
+            "example": "budi.santoso@aln.co.id"
+          },
+          "nik": {
+            "type": "string",
+            "nullable": true,
+            "example": "SRV-2026-042"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserStatus"
+              }
+            ]
+          },
+          "poolLocation": {
+            "type": "string",
+            "nullable": true,
+            "example": "Pool Cakung - Jakarta Timur"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "nik",
+          "role",
+          "status",
+          "poolLocation",
+          "lastLoginAt",
+          "createdAt"
+        ]
+      },
+      "AuthTokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT access token — kirim sebagai header Authorization: Bearer <token>"
+          },
+          "tokenType": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 900,
+            "description": "Masa berlaku access token (detik)"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponseDto"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+          "user"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "example": "P@ssw0rd-Kuat"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "VehicleStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "ON_DUTY",
+          "MAINTENANCE",
+          "INACTIVE"
+        ]
+      },
+      "ContainerSize": {
+        "type": "string",
+        "enum": [
+          "FT_20",
+          "FT_40",
+          "COMBO"
+        ]
+      },
+      "AxleConfig": {
+        "type": "string",
+        "enum": [
+          "TWO_AXLE",
+          "THREE_AXLE"
+        ]
+      },
+      "ChassisSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chassisCode": {
+            "type": "string",
+            "example": "CHS-20-001"
+          },
+          "containerSize": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContainerSize"
+              }
+            ]
+          },
+          "axleConfig": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AxleConfig"
+              }
+            ]
+          },
+          "wheelCount": {
+            "type": "number",
+            "enum": [
+              14,
+              18
+            ],
+            "description": "Total roda saat digandeng (6 kepala + 8/12 trailer)"
+          }
+        },
+        "required": [
+          "id",
+          "chassisCode",
+          "containerSize",
+          "axleConfig",
+          "wheelCount"
+        ]
+      },
+      "OdometerSource": {
+        "type": "string",
+        "enum": [
+          "HINO",
+          "MANUAL",
+          "INSPECTION"
+        ]
+      },
+      "OdometerSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "readingKm": {
+            "type": "number",
+            "example": 145400
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OdometerSource"
+              }
+            ]
+          }
+        },
+        "required": [
+          "readingKm",
+          "readAt",
+          "source"
+        ]
+      },
+      "VehicleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCode": {
+            "type": "string",
+            "example": "TRK-001"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 9123 UEK"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "model": {
+            "type": "string",
+            "nullable": true
+          },
+          "productionYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "defaultDriverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "operationalStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "currentChassis": {
+            "nullable": true,
+            "description": "null = Bobtail (tanpa sasis)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChassisSummaryDto"
+              }
+            ]
+          },
+          "latestOdometer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OdometerSnapshotDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "unitCode",
+          "plateNumber",
+          "vin",
+          "brand",
+          "model",
+          "productionYear",
+          "defaultDriverName",
+          "operationalStatus",
+          "externalRef",
+          "currentChassis",
+          "latestOdometer",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateVehicleDto": {
+        "type": "object",
+        "properties": {
+          "unitCode": {
+            "type": "string",
+            "example": "TRK-001",
+            "description": "Kode lambung unit (unik)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 9123 UEK"
+          },
+          "vin": {
+            "type": "string",
+            "example": "MJEFG8JF2RJP11628",
+            "description": "Kunci pencocokan Hino Connect"
+          },
+          "brand": {
+            "type": "string",
+            "example": "Hino"
+          },
+          "model": {
+            "type": "string",
+            "example": "Ranger FG 260 TH"
+          },
+          "productionYear": {
+            "type": "number",
+            "example": 2022
+          },
+          "defaultDriverName": {
+            "type": "string",
+            "example": "Agus Salim"
+          },
+          "operationalStatus": {
+            "default": "ACTIVE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "ID unit yang sama di ATMS (sinkron master data)"
+          },
+          "initialOdometerKm": {
+            "type": "number",
+            "example": 145400,
+            "description": "Odometer awal (KM) — dicatat sebagai pembacaan MANUAL"
+          }
+        },
+        "required": [
+          "unitCode",
+          "plateNumber"
+        ]
+      },
+      "UpdateVehicleDto": {
+        "type": "object",
+        "properties": {
+          "unitCode": {
+            "type": "string",
+            "example": "TRK-001",
+            "description": "Kode lambung unit (unik)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 9123 UEK"
+          },
+          "vin": {
+            "type": "string",
+            "example": "MJEFG8JF2RJP11628",
+            "description": "Kunci pencocokan Hino Connect"
+          },
+          "brand": {
+            "type": "string",
+            "example": "Hino"
+          },
+          "model": {
+            "type": "string",
+            "example": "Ranger FG 260 TH"
+          },
+          "productionYear": {
+            "type": "number",
+            "example": 2022
+          },
+          "defaultDriverName": {
+            "type": "string",
+            "example": "Agus Salim"
+          },
+          "operationalStatus": {
+            "default": "ACTIVE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "ID unit yang sama di ATMS (sinkron master data)"
+          }
+        }
+      },
+      "HookChassisDto": {
+        "type": "object",
+        "properties": {
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sasis yang akan digandeng"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Ganti ke sasis 40ft untuk job ekspor"
+          }
+        },
+        "required": [
+          "chassisId"
+        ]
+      },
+      "DropChassisDto": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "example": "Sasis masuk bengkel"
+          }
+        }
+      },
+      "CreateOdometerReadingDto": {
+        "type": "object",
+        "properties": {
+          "readingKm": {
+            "type": "number",
+            "example": 146250,
+            "description": "Odometer (KM), tidak boleh lebih kecil dari pembacaan sebelumnya"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: sekarang"
+          }
+        },
+        "required": [
+          "readingKm"
+        ]
+      },
+      "OdometerReadingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readingKm": {
+            "type": "number",
+            "example": 146250
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OdometerSource"
+              }
+            ]
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "readingKm",
+          "source",
+          "readAt",
+          "createdByName"
+        ]
+      },
+      "HeadSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCode": {
+            "type": "string",
+            "example": "TRK-001"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 9123 UEK"
+          }
+        },
+        "required": [
+          "id",
+          "unitCode",
+          "plateNumber"
+        ]
+      },
+      "ChassisResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chassisCode": {
+            "type": "string",
+            "example": "CHS-20-001"
+          },
+          "containerSize": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContainerSize"
+              }
+            ]
+          },
+          "axleConfig": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AxleConfig"
+              }
+            ]
+          },
+          "wheelCount": {
+            "type": "number",
+            "enum": [
+              14,
+              18
+            ],
+            "description": "Total roda saat digandeng (6 kepala + 8/12 trailer)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "kirExpiryDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-06-30"
+          },
+          "operationalStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "couplingStatus": {
+            "type": "string",
+            "enum": [
+              "ATTACHED",
+              "STANDALONE_POOL",
+              "UNDER_REPAIR"
+            ]
+          },
+          "currentHead": {
+            "nullable": true,
+            "description": "Truk yang sedang menggandeng",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HeadSummaryDto"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "chassisCode",
+          "containerSize",
+          "axleConfig",
+          "wheelCount",
+          "plateNumber",
+          "kirExpiryDate",
+          "operationalStatus",
+          "couplingStatus",
+          "currentHead",
+          "externalRef",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateChassisDto": {
+        "type": "object",
+        "properties": {
+          "chassisCode": {
+            "type": "string",
+            "example": "CHS-20-001",
+            "description": "Kode sasis (unik)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 1234 CHS"
+          },
+          "containerSize": {
+            "description": "FE: FT_20 = \"20FT\", FT_40 = \"40FT\"",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContainerSize"
+              }
+            ]
+          },
+          "axleConfig": {
+            "description": "FE: TWO_AXLE = \"2_AXLE\" (14 ban total), THREE_AXLE = \"3_AXLE\" (18 ban total)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AxleConfig"
+              }
+            ]
+          },
+          "kirExpiryDate": {
+            "type": "string",
+            "example": "2027-06-30",
+            "description": "Masa berlaku KIR (YYYY-MM-DD)"
+          },
+          "operationalStatus": {
+            "default": "ACTIVE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "ID sasis yang sama di ATMS (sinkron master data)"
+          }
+        },
+        "required": [
+          "chassisCode",
+          "containerSize",
+          "axleConfig"
+        ]
+      },
+      "UpdateChassisDto": {
+        "type": "object",
+        "properties": {
+          "chassisCode": {
+            "type": "string",
+            "example": "CHS-20-001",
+            "description": "Kode sasis (unik)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 1234 CHS"
+          },
+          "containerSize": {
+            "description": "FE: FT_20 = \"20FT\", FT_40 = \"40FT\"",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContainerSize"
+              }
+            ]
+          },
+          "axleConfig": {
+            "description": "FE: TWO_AXLE = \"2_AXLE\" (14 ban total), THREE_AXLE = \"3_AXLE\" (18 ban total)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AxleConfig"
+              }
+            ]
+          },
+          "kirExpiryDate": {
+            "type": "string",
+            "example": "2027-06-30",
+            "description": "Masa berlaku KIR (YYYY-MM-DD)"
+          },
+          "operationalStatus": {
+            "default": "ACTIVE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleStatus"
+              }
+            ]
+          },
+          "externalRef": {
+            "type": "string",
+            "description": "ID sasis yang sama di ATMS (sinkron master data)"
+          }
+        }
+      }
+    }
+  }
+}
