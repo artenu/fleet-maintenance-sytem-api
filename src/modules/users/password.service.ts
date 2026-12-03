@@ -25,7 +25,10 @@ export class PasswordService {
    * hash is still checked, so an unknown email takes as long as a wrong password
    * and the response time does not reveal which emails are registered.
    */
-  async verify(password: string, hash: string | null | undefined): Promise<boolean> {
+  async verify(
+    password: string,
+    hash: string | null | undefined,
+  ): Promise<boolean> {
     const target = hash ?? (await this.getDummyHash());
     try {
       const valid = await argon2.verify(target, password);

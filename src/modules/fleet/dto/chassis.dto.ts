@@ -10,7 +10,11 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
-import { normalizeCode, toBoolean, trimString } from '../../../common/utils/transforms.js';
+import {
+  normalizeCode,
+  toBoolean,
+  trimString,
+} from '../../../common/utils/transforms.js';
 import {
   AxleConfig,
   ContainerSize,
@@ -18,7 +22,8 @@ import {
 } from '../../../generated/prisma/enums.js';
 
 /** Derived for the FE (ChassisTrailerAsset.status). */
-export type ChassisCouplingStatus = 'ATTACHED' | 'STANDALONE_POOL' | 'UNDER_REPAIR';
+export type ChassisCouplingStatus =
+  'ATTACHED' | 'STANDALONE_POOL' | 'UNDER_REPAIR';
 
 export class CreateChassisDto {
   @ApiProperty({ example: 'CHS-20-001', description: 'Kode sasis (unik)' })
@@ -35,29 +40,43 @@ export class CreateChassisDto {
   @MaxLength(20)
   plateNumber?: string;
 
-  @ApiProperty({ enum: ContainerSize, enumName: 'ContainerSize', description: 'FE: FT_20 = "20FT", FT_40 = "40FT"' })
+  @ApiProperty({
+    enum: ContainerSize,
+    enumName: 'ContainerSize',
+    description: 'FE: FT_20 = "20FT", FT_40 = "40FT"',
+  })
   @IsEnum(ContainerSize)
   containerSize: ContainerSize;
 
   @ApiProperty({
     enum: AxleConfig,
     enumName: 'AxleConfig',
-    description: 'FE: TWO_AXLE = "2_AXLE" (14 ban total), THREE_AXLE = "3_AXLE" (18 ban total)',
+    description:
+      'FE: TWO_AXLE = "2_AXLE" (14 ban total), THREE_AXLE = "3_AXLE" (18 ban total)',
   })
   @IsEnum(AxleConfig)
   axleConfig: AxleConfig;
 
-  @ApiPropertyOptional({ example: '2027-06-30', description: 'Masa berlaku KIR (YYYY-MM-DD)' })
+  @ApiPropertyOptional({
+    example: '2027-06-30',
+    description: 'Masa berlaku KIR (YYYY-MM-DD)',
+  })
   @IsOptional()
   @IsDateOnly()
   kirExpiryDate?: string;
 
-  @ApiPropertyOptional({ enum: VehicleStatus, enumName: 'VehicleStatus', default: VehicleStatus.ACTIVE })
+  @ApiPropertyOptional({
+    enum: VehicleStatus,
+    enumName: 'VehicleStatus',
+    default: VehicleStatus.ACTIVE,
+  })
   @IsOptional()
   @IsEnum(VehicleStatus)
   operationalStatus?: VehicleStatus;
 
-  @ApiPropertyOptional({ description: 'ID sasis yang sama di ATMS (sinkron master data)' })
+  @ApiPropertyOptional({
+    description: 'ID sasis yang sama di ATMS (sinkron master data)',
+  })
   @IsOptional()
   @Transform(trimString)
   @IsString()
@@ -90,7 +109,9 @@ export class ListChassisQueryDto extends PaginationQueryDto {
   @IsEnum(ContainerSize)
   containerSize?: ContainerSize;
 
-  @ApiPropertyOptional({ description: 'true = sedang digandeng truk, false = di pool' })
+  @ApiPropertyOptional({
+    description: 'true = sedang digandeng truk, false = di pool',
+  })
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
@@ -110,7 +131,10 @@ export class ChassisSummaryDto {
   @ApiProperty({ enum: AxleConfig, enumName: 'AxleConfig' })
   axleConfig: AxleConfig;
 
-  @ApiProperty({ enum: [14, 18], description: 'Total roda saat digandeng (6 kepala + 8/12 trailer)' })
+  @ApiProperty({
+    enum: [14, 18],
+    description: 'Total roda saat digandeng (6 kepala + 8/12 trailer)',
+  })
   wheelCount: 14 | 18;
 }
 
@@ -138,7 +162,11 @@ export class ChassisResponseDto extends ChassisSummaryDto {
   @ApiProperty({ enum: ['ATTACHED', 'STANDALONE_POOL', 'UNDER_REPAIR'] })
   couplingStatus: ChassisCouplingStatus;
 
-  @ApiProperty({ type: HeadSummaryDto, nullable: true, description: 'Truk yang sedang menggandeng' })
+  @ApiProperty({
+    type: HeadSummaryDto,
+    nullable: true,
+    description: 'Truk yang sedang menggandeng',
+  })
   currentHead: HeadSummaryDto | null;
 
   @ApiProperty({ nullable: true, type: String })

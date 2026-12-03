@@ -119,7 +119,11 @@ export class UsersService {
     return toUserResponse(await this.getOrThrow(id));
   }
 
-  async create(dto: CreateUserDto, actor: AuthUser, ip: string | null): Promise<UserResponseDto> {
+  async create(
+    dto: CreateUserDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<UserResponseDto> {
     const passwordHash = await this.passwords.hash(dto.password);
     // Uniqueness is enforced by the partial unique index on lower(email);
     // a duplicate raises P2002, mapped to 409 by the global filter.
@@ -156,7 +160,9 @@ export class UsersService {
         throw new NotFoundException('Pengguna tidak ditemukan');
       }
       const demotesAdmin =
-        current.role === UserRole.ADMIN && dto.role !== undefined && dto.role !== UserRole.ADMIN;
+        current.role === UserRole.ADMIN &&
+        dto.role !== undefined &&
+        dto.role !== UserRole.ADMIN;
       if (demotesAdmin) {
         await this.assertAnotherActiveAdmin(tx, id);
       }
@@ -197,7 +203,9 @@ export class UsersService {
     ip: string | null,
   ): Promise<UserResponseDto> {
     if (status === UserStatus.INACTIVE && id === actor.id) {
-      throw new ConflictException('Anda tidak dapat menonaktifkan akun sendiri');
+      throw new ConflictException(
+        'Anda tidak dapat menonaktifkan akun sendiri',
+      );
     }
     const updated = await this.prisma.$transaction(async (tx) => {
       const current = await tx.user.findFirst({ where: { id, ...notDeleted } });
@@ -210,7 +218,8 @@ export class UsersService {
       return tx.user.update({ where: { id }, data: { status } });
     });
     await this.auditLogs.record({
-      action: status === UserStatus.ACTIVE ? 'user.activate' : 'user.deactivate',
+      action:
+        status === UserStatus.ACTIVE ? 'user.activate' : 'user.deactivate',
       actor,
       targetType: 'user',
       targetId: id,
@@ -220,7 +229,9 @@ export class UsersService {
   }
 
   async getOrThrow(id: string): Promise<User> {
-    const user = await this.prisma.user.findFirst({ where: { id, ...notDeleted } });
+    const user = await this.prisma.user.findFirst({
+      where: { id, ...notDeleted },
+    });
     if (!user) {
       throw new NotFoundException('Pengguna tidak ditemukan');
     }

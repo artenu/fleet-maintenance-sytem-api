@@ -40,11 +40,18 @@ export class AuthService {
     this.auditLogs = auditLogs;
   }
 
-  async login(email: string, password: string, meta: RequestMeta): Promise<SessionTokens> {
+  async login(
+    email: string,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<SessionTokens> {
     const candidate = await this.users.findLoginCandidate(email);
     // Always verify (dummy hash when the user is unknown) before deciding:
     // response time must not reveal which emails exist.
-    const valid = await this.passwords.verify(password, candidate?.passwordHash);
+    const valid = await this.passwords.verify(
+      password,
+      candidate?.passwordHash,
+    );
     if (!candidate || !valid) {
       await this.auditLogs.record({
         action: 'auth.login_failed',
@@ -61,7 +68,11 @@ export class AuthService {
     const session = await this.issueSession(candidate.id, meta);
     await this.auditLogs.record({
       action: 'auth.login',
-      actor: { id: candidate.id, name: session.user.name, role: session.user.role },
+      actor: {
+        id: candidate.id,
+        name: session.user.name,
+        role: session.user.role,
+      },
       targetType: 'user',
       targetId: candidate.id,
       ipAddress: meta.ipAddress,
@@ -69,9 +80,14 @@ export class AuthService {
     return session;
   }
 
-  async refresh(rawToken: string | null, meta: RequestMeta): Promise<SessionTokens> {
+  async refresh(
+    rawToken: string | null,
+    meta: RequestMeta,
+  ): Promise<SessionTokens> {
     if (!rawToken) {
-      throw new UnauthorizedException('Sesi tidak ditemukan, silakan login kembali');
+      throw new UnauthorizedException(
+        'Sesi tidak ditemukan, silakan login kembali',
+      );
     }
     const result = await this.tokens.rotateRefreshToken(rawToken, meta);
     if (result.status === 'reused') {
@@ -79,10 +95,14 @@ export class AuthService {
         action: 'auth.refresh_token_reuse_detected',
         ipAddress: meta.ipAddress,
       });
-      throw new UnauthorizedException('Sesi tidak valid, silakan login kembali');
+      throw new UnauthorizedException(
+        'Sesi tidak valid, silakan login kembali',
+      );
     }
     if (result.status === 'invalid') {
-      throw new UnauthorizedException('Sesi sudah berakhir, silakan login kembali');
+      throw new UnauthorizedException(
+        'Sesi sudah berakhir, silakan login kembali',
+      );
     }
 
     // A deactivated/deleted user cannot keep refreshing.
@@ -122,7 +142,10 @@ export class AuthService {
     if (!valid) {
       throw new UnauthorizedException('Password lama salah');
     }
-    await this.users.setPasswordHash(actor.id, await this.passwords.hash(newPassword));
+    await this.users.setPasswordHash(
+      actor.id,
+      await this.passwords.hash(newPassword),
+    );
     // Sign out every other device, keep this one signed in with a fresh session.
     await this.tokens.revokeAllForUser(actor.id);
     await this.auditLogs.record({
@@ -143,7 +166,10 @@ export class AuthService {
     meta: RequestMeta,
   ): Promise<void> {
     await this.users.getOrThrow(userId);
-    await this.users.setPasswordHash(userId, await this.passwords.hash(newPassword));
+    await this.users.setPasswordHash(
+      userId,
+      await this.passwords.hash(newPassword),
+    );
     await this.tokens.revokeAllForUser(userId);
     await this.auditLogs.record({
       action: 'user.password_reset',
@@ -161,14 +187,22 @@ export class AuthService {
     actor: AuthUser,
     meta: RequestMeta,
   ): Promise<UserResponseDto> {
-    const user = await this.users.setStatus(userId, status, actor, meta.ipAddress);
+    const user = await this.users.setStatus(
+      userId,
+      status,
+      actor,
+      meta.ipAddress,
+    );
     if (status === UserStatus.INACTIVE) {
       await this.tokens.revokeAllForUser(userId);
     }
     return user;
   }
 
-  private async issueSession(userId: string, meta: RequestMeta): Promise<SessionTokens> {
+  private async issueSession(
+    userId: string,
+    meta: RequestMeta,
+  ): Promise<SessionTokens> {
     const access = await this.tokens.signAccessToken(userId);
     const refreshToken = await this.tokens.createRefreshToken(userId, meta);
     const user = toUserResponse(await this.users.getOrThrow(userId));

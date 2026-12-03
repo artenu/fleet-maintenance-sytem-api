@@ -22,7 +22,11 @@ export async function createTestApp(): Promise<TestApp> {
   const app = moduleRef.createNestApplication({ logger: false });
   configureApp(app);
   await app.init();
-  return { app, prisma: app.get(PrismaService), passwords: app.get(PasswordService) };
+  return {
+    app,
+    prisma: app.get(PrismaService),
+    passwords: app.get(PasswordService),
+  };
 }
 
 /** Empties every table touched by the tests (fms_test only). */
@@ -67,8 +71,14 @@ export async function createUser(
 }
 
 /** Extracts `fms_refresh=<value>` from a Set-Cookie header. */
-export function refreshCookieFrom(setCookie: string | string[] | undefined): string {
-  const cookies = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+export function refreshCookieFrom(
+  setCookie: string | string[] | undefined,
+): string {
+  const cookies = Array.isArray(setCookie)
+    ? setCookie
+    : setCookie
+      ? [setCookie]
+      : [];
   const found = cookies.find((c) => c.startsWith('fms_refresh='));
   if (!found) {
     throw new Error('fms_refresh cookie was not set');

@@ -1,0 +1,1979 @@
+{
+  "_source": "fe-fleet-management-system/src/data (mockTires, mockChassisPool, mockTireLifecycle, mockAuditHistory) — 2026-12-01",
+  "users": [
+    {
+      "email": "agus.supriyadi@fms.local",
+      "name": "Agus Supriyadi",
+      "role": "HEAD_MECHANIC"
+    },
+    {
+      "email": "eko.wahyudi@fms.local",
+      "name": "Eko Wahyudi",
+      "role": "SURVEYOR"
+    },
+    {
+      "email": "bambang.sudiro@fms.local",
+      "name": "Bambang Sudiro",
+      "role": "SURVEYOR"
+    },
+    {
+      "email": "budi.santoso@fms.local",
+      "name": "Budi Santoso",
+      "role": "SURVEYOR"
+    },
+    {
+      "email": "dewi.lestari@fms.local",
+      "name": "Dewi Lestari",
+      "role": "WAREHOUSE_ADMIN"
+    },
+    {
+      "email": "rudi.hermawan@fms.local",
+      "name": "Rudi Hermawan",
+      "role": "FINANCE"
+    },
+    {
+      "email": "viewer@fms.local",
+      "name": "Viewer Manajemen",
+      "role": "VIEWER"
+    }
+  ],
+  "chassis": [
+    {
+      "chassisCode": "CHS-001",
+      "containerSize": "FT_20",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-005",
+      "containerSize": "FT_20",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-20-05",
+      "containerSize": "FT_20",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-018",
+      "containerSize": "FT_40",
+      "axleConfig": "THREE_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-40-02",
+      "containerSize": "FT_40",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-40-03",
+      "containerSize": "FT_40",
+      "axleConfig": "THREE_AXLE",
+      "operationalStatus": "ACTIVE"
+    },
+    {
+      "chassisCode": "CHS-20-04",
+      "containerSize": "FT_20",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "MAINTENANCE"
+    },
+    {
+      "chassisCode": "CHS-002",
+      "containerSize": "FT_20",
+      "axleConfig": "TWO_AXLE",
+      "operationalStatus": "ACTIVE"
+    }
+  ],
+  "vehicles": [
+    {
+      "unitCode": "TRK-001",
+      "plateNumber": "B 1234 XYZ",
+      "brand": "Hino",
+      "model": "Ranger FG 235 JJ",
+      "defaultDriverName": "Andi Pratama",
+      "currentOdometerKm": 145400,
+      "chassisCode": "CHS-001",
+      "tires": [
+        {
+          "serialNumber": "SG-882101",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H1",
+          "installOdometerKm": 95000,
+          "installDate": "2026-04-10",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 75,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "SG-882102",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H2",
+          "installOdometerKm": 95000,
+          "installDate": "2026-04-10",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 75,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1001",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H3",
+          "installOdometerKm": 122000,
+          "installDate": "2026-07-08",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1002",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H4",
+          "installOdometerKm": 122000,
+          "installDate": "2026-07-08",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1003",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H5",
+          "installOdometerKm": 122000,
+          "installDate": "2026-07-08",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1004",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H6",
+          "installOdometerKm": 122000,
+          "installDate": "2026-07-08",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-9000",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "S1",
+          "installOdometerKm": 135000,
+          "installDate": "2026-08-20",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1005",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C1",
+          "installOdometerKm": 130000,
+          "installDate": "2026-08-03",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1006",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C2",
+          "installOdometerKm": 130000,
+          "installDate": "2026-08-03",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1007",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C3",
+          "installOdometerKm": 130000,
+          "installDate": "2026-08-03",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1008",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C4",
+          "installOdometerKm": 130000,
+          "installDate": "2026-08-03",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1009",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C5",
+          "installOdometerKm": 135000,
+          "installDate": "2026-08-20",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1010",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C6",
+          "installOdometerKm": 135000,
+          "installDate": "2026-08-20",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1011",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C7",
+          "installOdometerKm": 135000,
+          "installDate": "2026-08-20",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        },
+        {
+          "serialNumber": "BX-1012",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C8",
+          "installOdometerKm": 135000,
+          "installDate": "2026-08-20",
+          "inspection": {
+            "date": "2026-09-24",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Eko Wahyudi"
+          }
+        }
+      ]
+    },
+    {
+      "unitCode": "TRK-003",
+      "plateNumber": "B 2190 UYK",
+      "brand": "Mitsubishi Fuso",
+      "model": "Fighter",
+      "defaultDriverName": "Rudi Hartono",
+      "currentOdometerKm": 218500,
+      "chassisCode": "CHS-005",
+      "tires": [
+        {
+          "serialNumber": "SG-771091",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H1",
+          "installOdometerKm": 156000,
+          "installDate": "2026-04-10",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 35,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "SG-771092",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H2",
+          "installOdometerKm": 170000,
+          "installDate": "2026-05-15",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-3001",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H3",
+          "installOdometerKm": 198000,
+          "installDate": "2026-07-25",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 60,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-3002",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H4",
+          "installOdometerKm": 198000,
+          "installDate": "2026-07-25",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 60,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-3003",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H5",
+          "installOdometerKm": 198000,
+          "installDate": "2026-07-25",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 60,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-3004",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H6",
+          "installOdometerKm": 198000,
+          "installDate": "2026-07-25",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 60,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-9001",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "S1",
+          "installOdometerKm": 200000,
+          "installDate": "2026-07-30",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 75,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4001",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C1",
+          "installOdometerKm": 200000,
+          "installDate": "2026-07-30",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4002",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C2",
+          "installOdometerKm": 200000,
+          "installDate": "2026-07-30",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4003",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C3",
+          "installOdometerKm": 200000,
+          "installDate": "2026-07-30",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4004",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C4",
+          "installOdometerKm": 200000,
+          "installDate": "2026-07-30",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4005",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C5",
+          "installOdometerKm": 205000,
+          "installDate": "2026-08-11",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4006",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C6",
+          "installOdometerKm": 205000,
+          "installDate": "2026-08-11",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4007",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C7",
+          "installOdometerKm": 205000,
+          "installDate": "2026-08-11",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        },
+        {
+          "serialNumber": "BX-4008",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C8",
+          "installOdometerKm": 205000,
+          "installDate": "2026-08-11",
+          "inspection": {
+            "date": "2026-09-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Bambang Sudiro"
+          }
+        }
+      ]
+    },
+    {
+      "unitCode": "TRK-004",
+      "plateNumber": "B 9801 PQR",
+      "brand": "Hino",
+      "model": "Profia ZS 4141",
+      "defaultDriverName": "Joko Susilo",
+      "currentOdometerKm": 120,
+      "chassisCode": null,
+      "tires": []
+    },
+    {
+      "unitCode": "TRK-005",
+      "plateNumber": "B 7742 TUV",
+      "brand": "Isuzu",
+      "model": "Giga FVR 34 P",
+      "defaultDriverName": "Hendra Wijaya",
+      "currentOdometerKm": 168400,
+      "chassisCode": "CHS-002",
+      "tires": [
+        {
+          "serialNumber": "SG-50101",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H1",
+          "installOdometerKm": 140000,
+          "installDate": "2026-04-10",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 85,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "SG-50102",
+          "brand": "Super Grip / MI RFD",
+          "size": "10.00-20 16PR",
+          "retreadStatus": "R0",
+          "purchasePrice": "3650000.00",
+          "supplierName": "Distributor Bridgestone Cakung",
+          "position": "H2",
+          "installOdometerKm": 140000,
+          "installDate": "2026-04-10",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 80,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50103",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H3",
+          "installOdometerKm": 150000,
+          "installDate": "2026-06-15",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 75,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50104",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H4",
+          "installOdometerKm": 150000,
+          "installDate": "2026-06-15",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 75,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50105",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H5",
+          "installOdometerKm": 150000,
+          "installDate": "2026-06-15",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50106",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R1",
+          "purchasePrice": "1700000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "H6",
+          "installOdometerKm": 150000,
+          "installDate": "2026-06-15",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 70,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50107",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C1",
+          "installOdometerKm": 155000,
+          "installDate": "2026-07-18",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50108",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C2",
+          "installOdometerKm": 155000,
+          "installDate": "2026-07-18",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50109",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C3",
+          "installOdometerKm": 155000,
+          "installDate": "2026-07-18",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        },
+        {
+          "serialNumber": "BX-50110",
+          "brand": "PT Boxer (Karet Medan)",
+          "size": "Ukuran 1000, ring 20",
+          "retreadStatus": "R2",
+          "purchasePrice": "950000.00",
+          "supplierName": "PT Boxer (Karet Medan)",
+          "position": "C4",
+          "installOdometerKm": 155000,
+          "installDate": "2026-07-18",
+          "inspection": {
+            "date": "2026-10-15",
+            "physicalPercent": 65,
+            "treadDepthMm": 11.5,
+            "pressurePsi": 115,
+            "inspector": "Budi Santoso"
+          }
+        }
+      ]
+    }
+  ],
+  "poolChassisTires": [
+    {
+      "serialNumber": "CH20-01",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C1",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-02",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C2",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-03",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C3",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-04",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C4",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-05",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C5",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-06",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C6",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-07",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C7",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH20-08",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C8",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-20-05"
+    },
+    {
+      "serialNumber": "CH40A-01",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C1",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-02",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C2",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-03",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C3",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-04",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C4",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-05",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C5",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-06",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C6",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-07",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C7",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-08",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C8",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-09",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C9",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-10",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C10",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-11",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C11",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40A-12",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C12",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-018"
+    },
+    {
+      "serialNumber": "CH40B-01",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C1",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-02",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C2",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-03",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C3",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-04",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C4",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-05",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C5",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-06",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C6",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-07",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C7",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40B-08",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C8",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-02"
+    },
+    {
+      "serialNumber": "CH40C-01",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C1",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-02",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C2",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-03",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C3",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-04",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C4",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-05",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C5",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-06",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C6",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-07",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C7",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-08",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C8",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-09",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C9",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-10",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C10",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-11",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C11",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    },
+    {
+      "serialNumber": "CH40C-12",
+      "brand": "Giti",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "2800000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "position": "C12",
+      "installOdometerKm": 0,
+      "installDate": "2026-11-01",
+      "inspection": {
+        "date": "2026-11-10",
+        "physicalPercent": 90,
+        "treadDepthMm": 12,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      },
+      "chassisCode": "CHS-40-03"
+    }
+  ],
+  "warehouseTires": [
+    {
+      "serialNumber": "SG-990101",
+      "brand": "Super Grip / MI RFD",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "3650000.00",
+      "supplierName": "Distributor Bridgestone Cakung",
+      "warehouseEntryDate": "2026-10-01",
+      "inspection": {
+        "date": "2026-10-01",
+        "physicalPercent": 100,
+        "treadDepthMm": 11.5,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      }
+    },
+    {
+      "serialNumber": "SG-990102",
+      "brand": "Super Grip / MI RFD",
+      "size": "10.00-20 16PR",
+      "retreadStatus": "R0",
+      "purchasePrice": "3650000.00",
+      "supplierName": "Distributor Bridgestone Cakung",
+      "warehouseEntryDate": "2026-10-05",
+      "inspection": {
+        "date": "2026-10-05",
+        "physicalPercent": 100,
+        "treadDepthMm": 11.5,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      }
+    },
+    {
+      "serialNumber": "BX-5501",
+      "brand": "PT Boxer (Karet Medan)",
+      "size": "Ukuran 1000, ring 20",
+      "retreadStatus": "R1",
+      "purchasePrice": "1700000.00",
+      "supplierName": "PT Boxer (Karet Medan)",
+      "warehouseEntryDate": "2026-10-10",
+      "inspection": {
+        "date": "2026-10-10",
+        "physicalPercent": 95,
+        "treadDepthMm": 11.5,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      }
+    },
+    {
+      "serialNumber": "BX-5502",
+      "brand": "PT Boxer (Karet Medan)",
+      "size": "Ukuran 1000, ring 20",
+      "retreadStatus": "R2",
+      "purchasePrice": "950000.00",
+      "supplierName": "PT Boxer (Karet Medan)",
+      "warehouseEntryDate": "2026-10-12",
+      "inspection": {
+        "date": "2026-10-12",
+        "physicalPercent": 88,
+        "treadDepthMm": 11.5,
+        "pressurePsi": 115,
+        "inspector": "Budi Santoso"
+      }
+    }
+  ],
+  "disposedTires": [
+    {
+      "serialNumber": "BX-7701",
+      "brand": "PT Boxer (Karet Medan)",
+      "size": "Ukuran 1000, ring 20",
+      "productionYear": 2024,
+      "purchaseDate": "2024-03-10",
+      "purchasePrice": "1700000.00",
+      "supplierName": "PT Boxer Karet Medan",
+      "retreadStatus": "R2",
+      "punctureByCycle": {
+        "R0": 1,
+        "R1": 1,
+        "R2": 1
+      },
+      "inspection": {
+        "date": "2026-10-15",
+        "physicalPercent": 22,
+        "treadDepthMm": 3.1,
+        "pressurePsi": 95,
+        "inspector": "Budi Santoso"
+      },
+      "afkirDate": "2026-10-18",
+      "afkirReason": "Bocor/tambal mencapai 3x dan kawat baja terbuka di dinding samping. Dimusnahkan / dibelah di area scrap pool.",
+      "disposition": "SCRAPPED",
+      "disposedAt": "2026-10-18",
+      "disposalReason": "Bocor/tambal mencapai 3x dan kawat baja terbuka di dinding samping. Dimusnahkan / dibelah di area scrap pool.",
+      "salePrice": null,
+      "buyerName": null
+    },
+    {
+      "serialNumber": "GT-6102",
+      "brand": "Gajah Tunggal",
+      "size": "10.00-20 16PR",
+      "productionYear": 2023,
+      "purchaseDate": "2023-11-15",
+      "purchasePrice": "2750000.00",
+      "supplierName": "Toko Sumber Ban Jaya",
+      "retreadStatus": "R1",
+      "punctureByCycle": {
+        "R1": 1
+      },
+      "inspection": {
+        "date": "2026-11-01",
+        "physicalPercent": 28,
+        "treadDepthMm": 3.5,
+        "pressurePsi": 110,
+        "inspector": "Budi Santoso"
+      },
+      "afkirDate": "2026-11-04",
+      "afkirReason": "Sudah mencapai batas maksimal 3x vulkanisir (R3) dengan kondisi karkas masih utuh. Dijual sebagai limbah layak pakai.",
+      "disposition": "SOLD",
+      "disposedAt": "2026-11-04",
+      "disposalReason": "Sudah mencapai batas maksimal 3x vulkanisir (R3) dengan kondisi karkas masih utuh. Dijual sebagai limbah layak pakai.",
+      "salePrice": "450000.00",
+      "buyerName": "CV Karet Bekas Jaya (Pelapak Resmi)"
+    },
+    {
+      "serialNumber": "SG-5509",
+      "brand": "Super Grip / MI RFD",
+      "size": "10.00-20 16PR",
+      "productionYear": 2025,
+      "purchaseDate": "2025-02-20",
+      "purchasePrice": "3650000.00",
+      "supplierName": "Distributor Bridgestone Cakung",
+      "retreadStatus": "R1",
+      "punctureByCycle": {
+        "R0": 1,
+        "R1": 1
+      },
+      "inspection": {
+        "date": "2026-11-20",
+        "physicalPercent": 34,
+        "treadDepthMm": 4,
+        "pressurePsi": 102,
+        "inspector": "Budi Santoso"
+      },
+      "afkirDate": "2026-11-20",
+      "afkirReason": "Fisik tapak di bawah batas aman (<40%)",
+      "disposition": null,
+      "disposedAt": null,
+      "disposalReason": null,
+      "salePrice": null,
+      "buyerName": null
+    }
+  ],
+  "audits": [
+    {
+      "unitCode": "TRK-001",
+      "period": "2026-07",
+      "dueDate": "2026-07-06",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-07-04",
+      "vehicleDoneOn": "2026-07-04",
+      "completedOn": "2026-07-04",
+      "surveyor": "Eko Wahyudi"
+    },
+    {
+      "unitCode": "TRK-001",
+      "period": "2026-08",
+      "dueDate": "2026-08-05",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-08-05",
+      "vehicleDoneOn": "2026-08-05",
+      "completedOn": "2026-08-05",
+      "surveyor": "Eko Wahyudi"
+    },
+    {
+      "unitCode": "TRK-001",
+      "period": "2026-09",
+      "dueDate": "2026-09-06",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-09-05",
+      "vehicleDoneOn": "2026-09-06",
+      "completedOn": "2026-09-06",
+      "surveyor": "Eko Wahyudi"
+    },
+    {
+      "unitCode": "TRK-001",
+      "period": "2026-10",
+      "dueDate": "2026-10-06",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-10-06",
+      "vehicleDoneOn": "2026-10-06",
+      "completedOn": "2026-10-06",
+      "surveyor": "Eko Wahyudi"
+    },
+    {
+      "unitCode": "TRK-003",
+      "period": "2026-07",
+      "dueDate": "2026-07-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 1,
+      "tireDoneOn": "2026-07-22",
+      "vehicleDoneOn": "2026-07-23",
+      "completedOn": "2026-07-23",
+      "surveyor": "Bambang Sudiro"
+    },
+    {
+      "unitCode": "TRK-003",
+      "period": "2026-08",
+      "dueDate": "2026-08-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-08-14",
+      "vehicleDoneOn": "2026-08-15",
+      "completedOn": "2026-08-15",
+      "surveyor": "Bambang Sudiro"
+    },
+    {
+      "unitCode": "TRK-003",
+      "period": "2026-09",
+      "dueDate": "2026-09-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 1,
+      "tireDoneOn": "2026-09-15",
+      "vehicleDoneOn": "2026-09-19",
+      "completedOn": "2026-09-19",
+      "surveyor": "Bambang Sudiro"
+    },
+    {
+      "unitCode": "TRK-003",
+      "period": "2026-10",
+      "dueDate": "2026-10-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": null,
+      "vehicleDoneOn": "2026-10-20",
+      "completedOn": null,
+      "surveyor": "Bambang Sudiro"
+    },
+    {
+      "unitCode": "TRK-005",
+      "period": "2026-08",
+      "dueDate": "2026-08-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-08-14",
+      "vehicleDoneOn": "2026-08-15",
+      "completedOn": "2026-08-15",
+      "surveyor": "Budi Santoso"
+    },
+    {
+      "unitCode": "TRK-005",
+      "period": "2026-09",
+      "dueDate": "2026-09-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 0,
+      "tireDoneOn": "2026-09-15",
+      "vehicleDoneOn": "2026-09-15",
+      "completedOn": "2026-09-15",
+      "surveyor": "Budi Santoso"
+    },
+    {
+      "unitCode": "TRK-005",
+      "period": "2026-10",
+      "dueDate": "2026-10-15",
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "rescheduleCount": 1,
+      "tireDoneOn": "2026-10-15",
+      "vehicleDoneOn": "2026-10-16",
+      "completedOn": "2026-10-16",
+      "surveyor": "Budi Santoso"
+    },
+    {
+      "unitCode": "TRK-001",
+      "period": "2026-11",
+      "surveyor": "Eko Wahyudi",
+      "rescheduleCount": 0,
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "tireDoneOn": "2026-11-05",
+      "vehicleDoneOn": "2026-11-05",
+      "dueDate": "2026-11-30",
+      "completedOn": "2026-11-05"
+    },
+    {
+      "unitCode": "TRK-003",
+      "period": "2026-11",
+      "surveyor": "Bambang Sudiro",
+      "rescheduleCount": 0,
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "tireDoneOn": null,
+      "vehicleDoneOn": null,
+      "dueDate": "2026-11-30",
+      "completedOn": null
+    },
+    {
+      "unitCode": "TRK-004",
+      "period": "2026-11",
+      "surveyor": "Budi Santoso",
+      "rescheduleCount": 0,
+      "rescheduledTo": null,
+      "rescheduleReason": null,
+      "tireDoneOn": null,
+      "vehicleDoneOn": null,
+      "dueDate": "2026-11-22",
+      "completedOn": null
+    },
+    {
+      "unitCode": "TRK-005",
+      "period": "2026-11",
+      "surveyor": "Budi Santoso",
+      "rescheduleCount": 1,
+      "rescheduledTo": "2026-11-27",
+      "rescheduleReason": "Unit membawa kontainer ekspor ke Pelabuhan Belawan (closing kapal)",
+      "tireDoneOn": null,
+      "vehicleDoneOn": "2026-11-24",
+      "dueDate": "2026-11-15",
+      "completedOn": null
+    }
+  ],
+  "vehicleInspections": [
+    {
+      "unitCode": "TRK-001",
+      "inspectedOn": "2026-11-05",
+      "inspector": "Eko Wahyudi",
+      "driverName": "Andi Pratama",
+      "mechanicName": "Agus Supriyadi",
+      "locationName": "Pool Cakung",
+      "defects": [],
+      "approve": true
+    },
+    {
+      "unitCode": "TRK-005",
+      "inspectedOn": "2026-11-24",
+      "inspector": "Budi Santoso",
+      "driverName": "Hendra Wijaya",
+      "mechanicName": "Agus Supriyadi",
+      "locationName": "Pool Cakung",
+      "defects": [
+        {
+          "itemCode": "light-brake",
+          "condition": "RB",
+          "notes": "Lampu rem kiri mati"
+        }
+      ],
+      "approve": false
+    }
+  ]
+}

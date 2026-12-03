@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
@@ -13,7 +18,10 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { normalizeCode, trimString } from '../../../common/utils/transforms.js';
-import { OdometerSource, VehicleStatus } from '../../../generated/prisma/enums.js';
+import {
+  OdometerSource,
+  VehicleStatus,
+} from '../../../generated/prisma/enums.js';
 import { ChassisSummaryDto } from './chassis.dto.js';
 
 const MAX_YEAR = new Date().getFullYear() + 1;
@@ -33,7 +41,10 @@ export class CreateVehicleDto {
   @MaxLength(20)
   plateNumber: string;
 
-  @ApiPropertyOptional({ example: 'MJEFG8JF2RJP11628', description: 'Kunci pencocokan Hino Connect' })
+  @ApiPropertyOptional({
+    example: 'MJEFG8JF2RJP11628',
+    description: 'Kunci pencocokan Hino Connect',
+  })
   @IsOptional()
   @Transform(normalizeCode)
   @IsString()
@@ -69,19 +80,28 @@ export class CreateVehicleDto {
   @MaxLength(120)
   defaultDriverName?: string;
 
-  @ApiPropertyOptional({ enum: VehicleStatus, enumName: 'VehicleStatus', default: VehicleStatus.ACTIVE })
+  @ApiPropertyOptional({
+    enum: VehicleStatus,
+    enumName: 'VehicleStatus',
+    default: VehicleStatus.ACTIVE,
+  })
   @IsOptional()
   @IsEnum(VehicleStatus)
   operationalStatus?: VehicleStatus;
 
-  @ApiPropertyOptional({ description: 'ID unit yang sama di ATMS (sinkron master data)' })
+  @ApiPropertyOptional({
+    description: 'ID unit yang sama di ATMS (sinkron master data)',
+  })
   @IsOptional()
   @Transform(trimString)
   @IsString()
   @MaxLength(100)
   externalRef?: string;
 
-  @ApiPropertyOptional({ example: 145400, description: 'Odometer awal (KM) — dicatat sebagai pembacaan MANUAL' })
+  @ApiPropertyOptional({
+    example: 145400,
+    description: 'Odometer awal (KM) — dicatat sebagai pembacaan MANUAL',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -107,7 +127,10 @@ export class ListVehiclesQueryDto extends PaginationQueryDto {
   @IsEnum(VehicleStatus)
   status?: VehicleStatus;
 
-  @ApiPropertyOptional({ enum: ['COUPLED', 'BOBTAIL'], description: 'COUPLED = sedang menggandeng sasis' })
+  @ApiPropertyOptional({
+    enum: ['COUPLED', 'BOBTAIL'],
+    description: 'COUPLED = sedang menggandeng sasis',
+  })
   @IsOptional()
   @IsIn(['COUPLED', 'BOBTAIL'])
   coupling?: 'COUPLED' | 'BOBTAIL';
@@ -157,7 +180,11 @@ export class VehicleResponseDto extends VehicleSummaryDto {
   @ApiProperty({ nullable: true, type: String })
   externalRef: string | null;
 
-  @ApiProperty({ type: ChassisSummaryDto, nullable: true, description: 'null = Bobtail (tanpa sasis)' })
+  @ApiProperty({
+    type: ChassisSummaryDto,
+    nullable: true,
+    description: 'null = Bobtail (tanpa sasis)',
+  })
   currentChassis: ChassisSummaryDto | null;
 
   @ApiProperty({ type: OdometerSnapshotDto, nullable: true })

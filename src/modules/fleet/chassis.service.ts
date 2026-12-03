@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AxleConfig, WheelPosition } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -6,6 +10,7 @@ import { Paginated } from '../../common/responses/paginated.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { parseDateOnly } from '../../common/utils/date.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
+import { TireOccupancyService } from '../tires/occupancy/tire-occupancy.service.js';
 import type {
   ChassisResponseDto,
   CreateChassisDto,
@@ -27,7 +32,10 @@ function toChassisData(dto: UpdateChassisDto): Prisma.ChassisUpdateInput {
     plateNumber: dto.plateNumber,
     containerSize: dto.containerSize,
     axleConfig: dto.axleConfig,
-    kirExpiryDate: dto.kirExpiryDate === undefined ? undefined : parseDateOnly(dto.kirExpiryDate),
+    kirExpiryDate:
+      dto.kirExpiryDate === undefined
+        ? undefined
+        : parseDateOnly(dto.kirExpiryDate),
     operationalStatus: dto.operationalStatus,
     externalRef: dto.externalRef,
   };
@@ -45,20 +53,32 @@ const THIRD_AXLE_POSITIONS: WheelPosition[] = [
 export class ChassisService {
   private readonly prisma: PrismaService;
   private readonly auditLogs: AuditLogsService;
+  private readonly occupancy: TireOccupancyService;
 
-  constructor(prisma: PrismaService, auditLogs: AuditLogsService) {
+  constructor(
+    prisma: PrismaService,
+    auditLogs: AuditLogsService,
+    occupancy: TireOccupancyService,
+  ) {
     this.prisma = prisma;
     this.auditLogs = auditLogs;
+    this.occupancy = occupancy;
   }
 
-  async list(query: ListChassisQueryDto): Promise<Paginated<ChassisResponseDto>> {
+  async list(
+    query: ListChassisQueryDto,
+  ): Promise<Paginated<ChassisResponseDto>> {
     const where: Prisma.ChassisWhereInput = {
       ...notDeleted,
       ...(query.status ? { operationalStatus: query.status } : {}),
       ...(query.axleConfig ? { axleConfig: query.axleConfig } : {}),
       ...(query.containerSize ? { containerSize: query.containerSize } : {}),
-      ...(query.attached === true ? { currentHeads: { some: notDeleted } } : {}),
-      ...(query.attached === false ? { currentHeads: { none: notDeleted } } : {}),
+      ...(query.attached === true
+        ? { currentHeads: { some: notDeleted } }
+        : {}),
+      ...(query.attached === false
+        ? { currentHeads: { none: notDeleted } }
+        : {}),
       ...(query.search
         ? {
             OR: [
@@ -89,14 +109,20 @@ export class ChassisService {
     return toChassisResponse(await this.getOrThrow(id));
   }
 
-  async create(dto: CreateChassisDto, actor: AuthUser, ip: string | null): Promise<ChassisResponseDto> {
+  async create(
+    dto: CreateChassisDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<ChassisResponseDto> {
     const chassis = await this.prisma.chassis.create({
       data: {
         chassisCode: dto.chassisCode,
         containerSize: dto.containerSize,
         axleConfig: dto.axleConfig,
         plateNumber: dto.plateNumber,
-        kirExpiryDate: dto.kirExpiryDate ? parseDateOnly(dto.kirExpiryDate) : undefined,
+        kirExpiryDate: dto.kirExpiryDate
+          ? parseDateOnly(dto.kirExpiryDate)
+          : undefined,
         operationalStatus: dto.operationalStatus,
         externalRef: dto.externalRef,
       },
@@ -107,7 +133,10 @@ export class ChassisService {
       actor,
       targetType: 'chassis',
       targetId: chassis.id,
-      metadata: { chassisCode: chassis.chassisCode, axleConfig: chassis.axleConfig },
+      metadata: {
+        chassisCode: chassis.chassisCode,
+        axleConfig: chassis.axleConfig,
+      },
       ipAddress: ip,
     });
     return toChassisResponse(chassis);
@@ -120,21 +149,21 @@ export class ChassisService {
     ip: string | null,
   ): Promise<ChassisResponseDto> {
     const chassis = await this.prisma.$transaction(async (tx) => {
-      const current = await tx.chassis.findFirst({ where: { id, ...notDeleted } });
+      const current = await tx.chassis.findFirst({
+        where: { id, ...notDeleted },
+      });
       if (!current) {
         throw new NotFoundException('Sasis tidak ditemukan');
       }
       const downgradesToTwoAxle =
-        dto.axleConfig === AxleConfig.TWO_AXLE && current.axleConfig === AxleConfig.THREE_AXLE;
+        dto.axleConfig === AxleConfig.TWO_AXLE &&
+        current.axleConfig === AxleConfig.THREE_AXLE;
       if (downgradesToTwoAxle) {
-        // TODO(phase-3): ask TiresService once the tires module exists.
-        const onThirdAxle = await tx.tire.count({
-          where: {
-            currentChassisId: id,
-            currentPosition: { in: THIRD_AXLE_POSITIONS },
-            deletedAt: null,
-          },
-        });
+        const onThirdAxle = await this.occupancy.countOnChassis(
+          id,
+          THIRD_AXLE_POSITIONS,
+          tx,
+        );
         if (onThirdAxle > 0) {
           throw new ConflictException(
             `Masih ada ${onThirdAxle} ban di sumbu ke-3 (C9–C12). Lepas ban tersebut sebelum mengubah sasis menjadi 2 sumbu.`,
@@ -152,7 +181,11 @@ export class ChassisService {
       actor,
       targetType: 'chassis',
       targetId: id,
-      metadata: { fields: Object.keys(dto).filter((key) => dto[key as keyof UpdateChassisDto] !== undefined) },
+      metadata: {
+        fields: Object.keys(dto).filter(
+          (key) => dto[key as keyof UpdateChassisDto] !== undefined,
+        ),
+      },
       ipAddress: ip,
     });
     return toChassisResponse(chassis);
@@ -169,15 +202,24 @@ export class ChassisService {
         throw new NotFoundException('Sasis tidak ditemukan');
       }
       if (chassis.currentHeads.length > 0) {
-        throw new ConflictException('Sasis sedang digandeng truk. Lepas gandengan terlebih dahulu.');
+        throw new ConflictException(
+          'Sasis sedang digandeng truk. Lepas gandengan terlebih dahulu.',
+        );
       }
-      const mountedTires = await tx.tire.count({ where: { currentChassisId: id, deletedAt: null } });
+      const mountedTires = await this.occupancy.countOnChassis(
+        id,
+        undefined,
+        tx,
+      );
       if (mountedTires > 0) {
         throw new ConflictException(
           `Masih ada ${mountedTires} ban terpasang di sasis ini. Lepas ban terlebih dahulu.`,
         );
       }
-      await tx.chassis.update({ where: { id }, data: { deletedAt: new Date() } });
+      await tx.chassis.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
     });
     await this.auditLogs.record({
       action: 'chassis.delete',

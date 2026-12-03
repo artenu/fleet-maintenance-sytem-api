@@ -9,11 +9,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
@@ -41,7 +37,9 @@ export class UsersController {
 
   @Get()
   @ResponseMessage('Data pengguna berhasil diambil')
-  @ApiOperation({ summary: 'Daftar pengguna (paginasi, filter role/status, pencarian)' })
+  @ApiOperation({
+    summary: 'Daftar pengguna (paginasi, filter role/status, pencarian)',
+  })
   list(@Query() query: ListUsersQueryDto): Promise<Paginated<UserResponseDto>> {
     return this.users.list(query);
   }

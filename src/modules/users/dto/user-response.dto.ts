@@ -21,7 +21,11 @@ export class UserResponseDto {
   @ApiProperty({ enum: UserStatus, enumName: 'UserStatus' })
   status: UserStatus;
 
-  @ApiProperty({ nullable: true, example: 'Pool Cakung - Jakarta Timur', type: String })
+  @ApiProperty({
+    nullable: true,
+    example: 'Pool Cakung - Jakarta Timur',
+    type: String,
+  })
   poolLocation: string | null;
 
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })

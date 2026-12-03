@@ -20,11 +20,17 @@ datasource db {
 // ============================================================
 
 enum UserRole {
+  /// Admin Sistem: kelola user & master data
   ADMIN
-  FINANCE
-  POOL_HEAD
+  /// Kepala Mekanik: aksi bengkel ban, toleransi +5.000 KM, approve BAP, dispensasi audit
+  HEAD_MECHANIC
+  /// Surveyor: inspeksi ban & BAP
   SURVEYOR
-  MECHANIC
+  /// Admin Gudang: terima ban (tanpa harga), stok, AFKIR & musnahkan
+  WAREHOUSE_ADMIN
+  /// Finance: harga, penjualan ban bekas, (purchasing — menyusul)
+  FINANCE
+  /// Manajemen: hanya melihat
   VIEWER
 }
 
@@ -283,15 +289,18 @@ model Chassis {
 
 /// Drop & Hook history. Open assignment = dropped_at IS NULL (max one per vehicle & per chassis).
 model ChassisAssignment {
-  id            String    @id @default(uuid()) @db.Uuid
-  vehicleId     String    @map("vehicle_id") @db.Uuid
-  chassisId     String    @map("chassis_id") @db.Uuid
-  hookedAt      DateTime  @default(now()) @map("hooked_at") @db.Timestamptz(3)
-  hookedByName  String?   @map("hooked_by_name")
-  droppedAt     DateTime? @map("dropped_at") @db.Timestamptz(3)
-  droppedByName String?   @map("dropped_by_name")
-  notes         String?
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String    @id @default(uuid()) @db.Uuid
+  vehicleId      String    @map("vehicle_id") @db.Uuid
+  chassisId      String    @map("chassis_id") @db.Uuid
+  hookedAt       DateTime  @default(now()) @map("hooked_at") @db.Timestamptz(3)
+  hookedByName   String?   @map("hooked_by_name")
+  droppedAt      DateTime? @map("dropped_at") @db.Timestamptz(3)
+  /// Head odometer (KM) when hooked / dropped — feeds the chassis virtual odometer
+  hookOdometerKm Int?      @map("hook_odometer_km")
+  dropOdometerKm Int?      @map("drop_odometer_km")
+  droppedByName  String?   @map("dropped_by_name")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   chassis Chassis @relation(fields: [chassisId], references: [id], onDelete: Cascade)
@@ -565,21 +574,47 @@ model DocumentSequence {
 // FILES
 // ============================================================
 
-/// Polymorphic file metadata. entity_type: tire_inspection | tire_override | vehicle_inspection | tire_event
-model Attachment {
-  id               String    @id @default(uuid()) @db.Uuid
-  entityType       String    @map("entity_type")
-  entityId         String    @map("entity_id") @db.Uuid
-  category         String
-  originalName     String    @map("original_name")
-  storedName       String    @unique @map("stored_name")
-  mimeType         String    @map("mime_type")
-  sizeBytes        Int       @map("size_bytes")
-  uploadedByUserId String?   @map("uploaded_by_user_id") @db.Uuid
-  uploadedByName   String?   @map("uploaded_by_name")
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+enum AttachmentCategory {
+  /// Foto kondisi ban saat registrasi (Tambah Truk / ban baru)
+  TIRE_PHOTO
+  /// Bukti foto inspeksi ban (boleh >1)
+  TIRE_INSPECTION_PHOTO
+  /// Bukti foto toleransi mekanik +5.000 KM (wajib)
+  TIRE_OVERRIDE_PHOTO
+  /// SOP: foto pengemudi di depan unit (wajib sebelum BAP disubmit)
+  BAP_DRIVER_PHOTO
+  /// Scan/foto BAP bertanda tangan
+  BAP_DOCUMENT
+}
 
+enum AttachmentEntityType {
+  TIRE
+  TIRE_INSPECTION
+  TIRE_EVENT
+  VEHICLE_INSPECTION
+}
+
+/// Uploaded file metadata. Uploads are first STAGED (entity null, owned by the uploader),
+/// then claimed by the action that needs them (inspection, override, BAP) inside its transaction.
+/// Unclaimed uploads are purged after 24 hours. The file itself lives in UPLOAD_DIR under stored_name.
+model Attachment {
+  id               String                @id @default(uuid()) @db.Uuid
+  category         AttachmentCategory
+  entityType       AttachmentEntityType? @map("entity_type")
+  entityId         String?               @map("entity_id") @db.Uuid
+  linkedAt         DateTime?             @map("linked_at") @db.Timestamptz(3)
+  originalName     String                @map("original_name")
+  storedName       String                @unique @map("stored_name")
+  mimeType         String                @map("mime_type")
+  sizeBytes        Int                   @map("size_bytes")
+  checksumSha256   String                @map("checksum_sha256")
+  uploadedByUserId String?               @map("uploaded_by_user_id") @db.Uuid
+  uploadedByName   String?               @map("uploaded_by_name")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt        DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  // entity_type/entity_id/linked_at are all null (staged) or all set: CHECK in migration
   @@index([entityType, entityId])
+  @@index([uploadedByUserId, createdAt])
   @@map("attachments")
 }

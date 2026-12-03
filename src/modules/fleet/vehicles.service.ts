@@ -1,10 +1,15 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { OdometerSource } from '../../generated/prisma/enums.js';
+import { OdometerSource, VehicleStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
+import { TireOccupancyService } from '../tires/occupancy/tire-occupancy.service.js';
 import type {
   CreateVehicleDto,
   ListVehiclesQueryDto,
@@ -23,17 +28,27 @@ const notDeleted = { deletedAt: null } as const;
 export class VehiclesService {
   private readonly prisma: PrismaService;
   private readonly auditLogs: AuditLogsService;
+  private readonly occupancy: TireOccupancyService;
 
-  constructor(prisma: PrismaService, auditLogs: AuditLogsService) {
+  constructor(
+    prisma: PrismaService,
+    auditLogs: AuditLogsService,
+    occupancy: TireOccupancyService,
+  ) {
     this.prisma = prisma;
     this.auditLogs = auditLogs;
+    this.occupancy = occupancy;
   }
 
-  async list(query: ListVehiclesQueryDto): Promise<Paginated<VehicleResponseDto>> {
+  async list(
+    query: ListVehiclesQueryDto,
+  ): Promise<Paginated<VehicleResponseDto>> {
     const where: Prisma.VehicleWhereInput = {
       ...notDeleted,
       ...(query.status ? { operationalStatus: query.status } : {}),
-      ...(query.coupling === 'COUPLED' ? { currentChassisId: { not: null } } : {}),
+      ...(query.coupling === 'COUPLED'
+        ? { currentChassisId: { not: null } }
+        : {}),
       ...(query.coupling === 'BOBTAIL' ? { currentChassisId: null } : {}),
       ...(query.search
         ? {
@@ -41,7 +56,12 @@ export class VehiclesService {
               { unitCode: { contains: query.search, mode: 'insensitive' } },
               { plateNumber: { contains: query.search, mode: 'insensitive' } },
               { vin: { contains: query.search, mode: 'insensitive' } },
-              { defaultDriverName: { contains: query.search, mode: 'insensitive' } },
+              {
+                defaultDriverName: {
+                  contains: query.search,
+                  mode: 'insensitive',
+                },
+              },
             ],
           }
         : {}),
@@ -67,7 +87,11 @@ export class VehiclesService {
     return toVehicleResponse(await this.getOrThrow(id));
   }
 
-  async create(dto: CreateVehicleDto, actor: AuthUser, ip: string | null): Promise<VehicleResponseDto> {
+  async create(
+    dto: CreateVehicleDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<VehicleResponseDto> {
     const { initialOdometerKm, ...data } = dto;
     // Unique unit code / plate among non-deleted vehicles is enforced by partial
     // unique indexes; a duplicate raises P2002 → 409.
@@ -84,14 +108,20 @@ export class VehiclesService {
           },
         });
       }
-      return tx.vehicle.findUniqueOrThrow({ where: { id: created.id }, include: VEHICLE_INCLUDE });
+      return tx.vehicle.findUniqueOrThrow({
+        where: { id: created.id },
+        include: VEHICLE_INCLUDE,
+      });
     });
     await this.auditLogs.record({
       action: 'vehicle.create',
       actor,
       targetType: 'vehicle',
       targetId: vehicle.id,
-      metadata: { unitCode: vehicle.unitCode, plateNumber: vehicle.plateNumber },
+      metadata: {
+        unitCode: vehicle.unitCode,
+        plateNumber: vehicle.plateNumber,
+      },
       ipAddress: ip,
     });
     return toVehicleResponse(vehicle);
@@ -124,7 +154,11 @@ export class VehiclesService {
       actor,
       targetType: 'vehicle',
       targetId: id,
-      metadata: { fields: Object.keys(dto).filter((key) => dto[key as keyof UpdateVehicleDto] !== undefined) },
+      metadata: {
+        fields: Object.keys(dto).filter(
+          (key) => dto[key as keyof UpdateVehicleDto] !== undefined,
+        ),
+      },
       ipAddress: ip,
     });
     return toVehicleResponse(vehicle);
@@ -133,23 +167,27 @@ export class VehiclesService {
   /** Soft delete. Not allowed while coupled to a chassis or while tires are mounted. */
   async remove(id: string, actor: AuthUser, ip: string | null): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const vehicle = await tx.vehicle.findFirst({ where: { id, ...notDeleted } });
+      const vehicle = await tx.vehicle.findFirst({
+        where: { id, ...notDeleted },
+      });
       if (!vehicle) {
         throw new NotFoundException('Unit truk tidak ditemukan');
       }
       if (vehicle.currentChassisId) {
-        throw new ConflictException('Lepas sasis terlebih dahulu sebelum menghapus unit');
+        throw new ConflictException(
+          'Lepas sasis terlebih dahulu sebelum menghapus unit',
+        );
       }
-      // TODO(phase-3): ask TiresService once the tires module exists.
-      const mountedTires = await tx.tire.count({
-        where: { currentVehicleId: id, deletedAt: null },
-      });
+      const mountedTires = await this.occupancy.countOnVehicle(id, tx);
       if (mountedTires > 0) {
         throw new ConflictException(
           `Masih ada ${mountedTires} ban terpasang di unit ini. Lepas ban terlebih dahulu.`,
         );
       }
-      await tx.vehicle.update({ where: { id }, data: { deletedAt: new Date() } });
+      await tx.vehicle.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
     });
     await this.auditLogs.record({
       action: 'vehicle.delete',
@@ -157,6 +195,30 @@ export class VehiclesService {
       targetType: 'vehicle',
       targetId: id,
       ipAddress: ip,
+    });
+  }
+
+  /** Trucks that must be audited every month (not deleted, not INACTIVE). */
+  async activeVehicles(): Promise<
+    Array<{
+      id: string;
+      unitCode: string;
+      plateNumber: string;
+      currentChassisId: string | null;
+    }>
+  > {
+    return this.prisma.vehicle.findMany({
+      where: {
+        ...notDeleted,
+        operationalStatus: { not: VehicleStatus.INACTIVE },
+      },
+      select: {
+        id: true,
+        unitCode: true,
+        plateNumber: true,
+        currentChassisId: true,
+      },
+      orderBy: { unitCode: 'asc' },
     });
   }
 

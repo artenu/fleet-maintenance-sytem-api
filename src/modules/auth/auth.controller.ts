@@ -25,7 +25,11 @@ import { getRequestMeta } from '../../common/utils/request-meta.js';
 import { UserResponseDto } from '../users/dto/user-response.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthService, type SessionTokens } from './auth.service.js';
-import { AuthTokenResponseDto, ChangePasswordDto, LoginDto } from './dto/auth.dto.js';
+import {
+  AuthTokenResponseDto,
+  ChangePasswordDto,
+  LoginDto,
+} from './dto/auth.dto.js';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -62,7 +66,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthTokenResponseDto> {
-    const session = await this.auth.login(dto.email, dto.password, getRequestMeta(request));
+    const session = await this.auth.login(
+      dto.email,
+      dto.password,
+      getRequestMeta(request),
+    );
     return this.respondWithSession(session, response);
   }
 
@@ -98,7 +106,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Logout berhasil')
   @ApiCookieAuth(REFRESH_COOKIE_NAME)
-  @ApiOperation({ summary: 'Logout: batalkan sesi refresh token dan hapus cookie' })
+  @ApiOperation({
+    summary: 'Logout: batalkan sesi refresh token dan hapus cookie',
+  })
   async logout(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -124,7 +134,8 @@ export class AuthController {
   @ResponseMessage('Password berhasil diubah')
   @ApiOperation({
     summary: 'Ganti password sendiri',
-    description: 'Semua sesi di perangkat lain dibatalkan; perangkat ini mendapat sesi baru.',
+    description:
+      'Semua sesi di perangkat lain dibatalkan; perangkat ini mendapat sesi baru.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   async changePassword(
@@ -142,7 +153,10 @@ export class AuthController {
     return this.respondWithSession(session, response);
   }
 
-  private respondWithSession(session: SessionTokens, response: Response): AuthTokenResponseDto {
+  private respondWithSession(
+    session: SessionTokens,
+    response: Response,
+  ): AuthTokenResponseDto {
     setRefreshCookie(response, session.refreshToken, this.tokens.refreshTtlMs);
     return {
       accessToken: session.accessToken,

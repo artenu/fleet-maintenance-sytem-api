@@ -22,6 +22,7 @@ const DEFAULT_MESSAGES: Partial<Record<number, string>> = {
   403: 'Anda tidak memiliki akses untuk aksi ini',
   404: 'Data tidak ditemukan',
   409: 'Konflik dengan kondisi data saat ini',
+  413: 'Ukuran file melebihi batas maksimum',
   422: 'Validasi gagal',
   429: 'Terlalu banyak permintaan, coba lagi nanti',
 };
@@ -39,7 +40,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     const { status, body } = this.toResponse(exception);
     if (status >= 500) {
-      this.logger.error(exception instanceof Error ? exception.stack : exception);
+      this.logger.error(
+        exception instanceof Error ? exception.stack : exception,
+      );
     }
     response.status(status).json(body);
   }
@@ -86,6 +89,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status >= 500) {
       body.message = 'Terjadi kesalahan pada server';
     }
+    if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+      // multer's own text is English ("File too large")
+      body.message = DEFAULT_MESSAGES[status] ?? body.message;
+    }
     return { status, body };
   }
 
@@ -97,12 +104,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
       case 'P2002':
         return {
           status: HttpStatus.CONFLICT,
-          body: { success: false, message: 'Data dengan nilai unik tersebut sudah ada' },
+          body: {
+            success: false,
+            message: 'Data dengan nilai unik tersebut sudah ada',
+          },
         };
       case 'P2003':
         return {
           status: HttpStatus.CONFLICT,
-          body: { success: false, message: 'Data masih terhubung dengan data lain' },
+          body: {
+            success: false,
+            message: 'Data masih terhubung dengan data lain',
+          },
         };
       case 'P2025':
         return {

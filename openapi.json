@@ -1,6 +1,219 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/attachments": {
+      "post": {
+        "description": "Foto: JPG/PNG. BAP_DOCUMENT: JPG/PNG/PDF. Tipe dicek dari isi file. Maks. MAX_UPLOAD_MB (default 25 MB) → 413.",
+        "operationId": "AttachmentsController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "category"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "TIRE_PHOTO",
+                      "TIRE_INSPECTION_PHOTO",
+                      "TIRE_OVERRIDE_PHOTO",
+                      "BAP_DRIVER_PHOTO",
+                      "BAP_DOCUMENT"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unggah 1 file (staged). Pakai id-nya di aksi terkait (attachmentIds); tidak dipakai dalam 24 jam → dihapus",
+        "tags": [
+          "Attachments"
+        ]
+      },
+      "get": {
+        "operationId": "AttachmentsController_list",
+        "parameters": [
+          {
+            "name": "entityType",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/AttachmentEntityType"
+            }
+          },
+          {
+            "name": "entityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lampiran milik satu data (mis. entityType=VEHICLE_INSPECTION&entityId=…)",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachments/{id}": {
+      "get": {
+        "operationId": "AttachmentsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Metadata + URL bertanda tangan yang baru (untuk memperbarui URL kedaluwarsa)",
+        "tags": [
+          "Attachments"
+        ]
+      },
+      "delete": {
+        "operationId": "AttachmentsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Batalkan unggahan yang belum dipakai (lampiran yang sudah jadi bukti tidak bisa dihapus)",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
+    "/api/v1/attachments/{id}/file": {
+      "get": {
+        "operationId": "AttachmentsController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expires",
+            "required": true,
+            "in": "query",
+            "description": "Unix detik kedaluwarsa",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "signature",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Isi file lewat URL bertanda tangan (tanpa Authorization; bisa dipakai langsung di <img src>)",
+        "tags": [
+          "Attachments"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "HealthController_check",
@@ -1161,6 +1374,1753 @@
           "Chassis (Trailer)"
         ]
       }
+    },
+    "/api/v1/tires": {
+      "get": {
+        "operationId": "TiresController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Cari nomor seri",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MOUNTED",
+                "WAREHOUSE",
+                "RETREAD",
+                "PENDING_DISPOSAL",
+                "DISPOSED_SCRAPPED",
+                "DISPOSED_SOLD"
+              ]
+            }
+          },
+          {
+            "name": "retreadStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RetreadStatus"
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Ban terpasang di kepala truk ini",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "chassisId",
+            "required": false,
+            "in": "query",
+            "description": "Ban terpasang di sasis ini",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar ban (filter status siklus hidup, casing, merk, truk, sasis; cari nomor seri)",
+        "tags": [
+          "Tires"
+        ]
+      },
+      "post": {
+        "operationId": "TiresController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Terima ban baru ke gudang (harga hanya Admin/Finance)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}": {
+      "get": {
+        "operationId": "TiresController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detail ban + hasil decision matrix jika terpasang",
+        "tags": [
+          "Tires"
+        ]
+      },
+      "patch": {
+        "operationId": "TiresController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ubah identitas & data pembelian ban (lokasi/status lewat aksi)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/lifecycle": {
+      "get": {
+        "operationId": "TiresController_lifecycle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireLifecycleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Historis ban (MOM 23): pembelian → pemasangan awal → kondisi terakhir → status akhir + timeline",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/mount": {
+      "post": {
+        "description": "Ditolak (409) jika slot terisi, posisi tidak ada di sasis, atau aturan blokir berlaku (Steer R2+, AFKIR, 3x bocor, kedaluwarsa).",
+        "operationId": "TiresController_mount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MountTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pasang ban dari gudang ke slot roda",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/unmount": {
+      "post": {
+        "operationId": "TiresController_unmount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnmountTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lepas ban ke GUDANG, VULKANISIR (RETREAD), atau AFKIR",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/move": {
+      "post": {
+        "operationId": "TiresController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rotasi / pindah antar slot atau antar truk; tukar posisi jika slot tujuan terisi (termasuk tukar ban serep S1)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/replace": {
+      "post": {
+        "operationId": "TiresController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ganti ban terpasang dengan ban dari gudang (atomik); `data.tire` = ban pengganti",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/retread-complete": {
+      "post": {
+        "operationId": "TiresController_completeRetread",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteRetreadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ban kembali dari vulkanisir: status casing naik (R0→R1→R2→R3)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/afkir": {
+      "post": {
+        "operationId": "TiresController_afkir",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkAfkirDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tandai ban di gudang/vulkanisir sebagai AFKIR (menunggu status akhir)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/dispose": {
+      "post": {
+        "operationId": "TiresController_dispose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisposeTireDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Status akhir ban AFKIR: SCRAPPED (dimusnahkan) atau SOLD (dijual — Admin/Finance)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/override": {
+      "post": {
+        "operationId": "TiresController_override",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MechanicOverrideDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Toleransi mekanik +5.000 KM untuk ban terpasang (Golden Rule #4); wajib foto bukti (attachmentIds)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/punctures": {
+      "post": {
+        "operationId": "TiresController_puncture",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPunctureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireActionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Catat bocor/tambal per siklus vulkanisir (2x = peringatan, 3x = wajib AFKIR)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/photos": {
+      "post": {
+        "operationId": "TiresController_addPhotos",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachTirePhotosDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttachmentResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lampirkan foto kondisi ban (kategori TIRE_PHOTO, mis. saat registrasi truk baru)",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tires/{id}/inspections": {
+      "get": {
+        "operationId": "TiresController_listInspections",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat inspeksi ban (terbaru dulu)",
+        "tags": [
+          "Tires"
+        ]
+      },
+      "post": {
+        "operationId": "TiresController_createInspection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTireInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Simpan inspeksi surveyor: kondisi fisik %, tapak mm, PSI, cacat, tambal per siklus",
+        "tags": [
+          "Tires"
+        ]
+      }
+    },
+    "/api/v1/tire-brands": {
+      "get": {
+        "operationId": "TireBrandsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar merk ban + tier & pengali toleransi KM",
+        "tags": [
+          "Tire Brands"
+        ]
+      },
+      "post": {
+        "operationId": "TireBrandsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTireBrandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireBrandResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Tire Brands"
+        ]
+      }
+    },
+    "/api/v1/tire-brands/{id}": {
+      "patch": {
+        "operationId": "TireBrandsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTireBrandDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireBrandResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Tire Brands"
+        ]
+      }
+    },
+    "/api/v1/tire-events": {
+      "get": {
+        "operationId": "TireEventsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "eventType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TireEventType"
+            }
+          },
+          {
+            "name": "tireId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Event yang melibatkan truk ini (asal/tujuan)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Log mutasi & rotasi seluruh armada (filter jenis event, ban, truk, rentang tanggal)",
+        "tags": [
+          "Tire History"
+        ]
+      }
+    },
+    "/api/v1/vehicles/{id}/wheel-layout": {
+      "get": {
+        "operationId": "WheelLayoutController_forVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelLayoutResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Denah roda truk + sasis yang digandeng, hasil decision matrix per roda, dan kelaikan jalan",
+        "tags": [
+          "Digital Twin"
+        ]
+      }
+    },
+    "/api/v1/chassis/{id}/wheel-layout": {
+      "get": {
+        "operationId": "WheelLayoutController_forChassis",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelLayoutResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Denah roda sasis (C1–C8 / C1–C12)",
+        "tags": [
+          "Digital Twin"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits": {
+      "get": {
+        "operationId": "MonthlyAuditsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "Bulan audit (YYYY-MM). Default: bulan ini",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "COMPLETED",
+                "DUE_SOON",
+                "RESCHEDULED",
+                "OVERDUE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Audit satu bulan (default bulan ini, otomatis dibuat untuk semua truk aktif); filter status & truk",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/summary": {
+      "get": {
+        "operationId": "MonthlyAuditsController_summary",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "YYYY-MM. Default: bulan ini",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "KPI bulan: jumlah per status, sudah diaudit, unit terkontrol",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/history": {
+      "get": {
+        "operationId": "MonthlyAuditsController_history",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Riwayat satu truk; kosong = semua truk",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat audit semua bulan (terbaru dulu), opsional per truk",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/compliance": {
+      "get": {
+        "operationId": "MonthlyAuditsController_compliance",
+        "parameters": [
+          {
+            "name": "months",
+            "required": false,
+            "in": "query",
+            "description": "Jumlah bulan terakhir yang dihitung",
+            "schema": {
+              "minimum": 1,
+              "maximum": 24,
+              "default": 6,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComplianceItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Skor kepatuhan per truk (MOM 21: unit mana yang cukup terkontrol)",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/{id}": {
+      "get": {
+        "operationId": "MonthlyAuditsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyAuditResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/generate": {
+      "post": {
+        "operationId": "MonthlyAuditsController_generate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buat jadwal audit bulan tertentu untuk semua truk aktif (idempoten)",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/monthly-audits/{id}/extend": {
+      "post": {
+        "operationId": "MonthlyAuditsController_extend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendAuditDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyAuditResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Dispensasi: perpanjang jatuh tempo N hari (unit sedang job dengan deadline ketat)",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/checklist": {
+      "get": {
+        "operationId": "VehicleInspectionsController_checklist",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChecklistItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar 62 item Form Pengecekan Unit PT ALN (12 tools/dokumen + 50 komponen fisik)",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections": {
+      "get": {
+        "operationId": "VehicleInspectionsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleInspectionStatus"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar BAP (filter truk, status, rentang tanggal)",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleInspectionsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mulai BAP (DRAFT). Nomor BAP dibuat otomatis; petugas verifikasi = akun login",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}": {
+      "get": {
+        "operationId": "VehicleInspectionsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      },
+      "patch": {
+        "operationId": "VehicleInspectionsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Simpan progres DRAFT (items menggantikan isian sebelumnya)",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleInspectionsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hapus BAP yang masih DRAFT",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}/submit": {
+      "post": {
+        "operationId": "VehicleInspectionsController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit BAP: wajib 62 item + aki + foto pengemudi (SOP); menghitung Fit for Dispatch dan menyelesaikan bagian BAP audit bulanan",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}/approve": {
+      "post": {
+        "operationId": "VehicleInspectionsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}/attachments/{attachmentId}": {
+      "delete": {
+        "operationId": "VehicleInspectionsController_removeAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hapus foto/dokumen dari BAP yang masih DRAFT",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
     }
   },
   "info": {
@@ -1185,14 +3145,106 @@
       }
     },
     "schemas": {
+      "AttachmentCategory": {
+        "type": "string",
+        "enum": [
+          "TIRE_PHOTO",
+          "TIRE_INSPECTION_PHOTO",
+          "TIRE_OVERRIDE_PHOTO",
+          "BAP_DRIVER_PHOTO",
+          "BAP_DOCUMENT"
+        ]
+      },
+      "AttachmentEntityType": {
+        "type": "string",
+        "enum": [
+          "TIRE",
+          "TIRE_INSPECTION",
+          "TIRE_EVENT",
+          "VEHICLE_INSPECTION"
+        ],
+        "description": "null = belum dipakai (staged)"
+      },
+      "AttachmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentCategory"
+              }
+            ]
+          },
+          "entityType": {
+            "nullable": true,
+            "description": "null = belum dipakai (staged)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttachmentEntityType"
+              }
+            ]
+          },
+          "entityId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "originalName": {
+            "type": "string",
+            "example": "tapak-H1.jpg"
+          },
+          "mimeType": {
+            "type": "string",
+            "example": "image/jpeg"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 482133
+          },
+          "url": {
+            "type": "string",
+            "example": "/api/v1/attachments/3f0c…/file?expires=1764590400&signature=…",
+            "description": "URL bertanda tangan (tanpa header Authorization) — gabungkan dengan origin API; berlaku s.d. urlExpiresAt"
+          },
+          "urlExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploadedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "entityType",
+          "entityId",
+          "originalName",
+          "mimeType",
+          "sizeBytes",
+          "url",
+          "urlExpiresAt",
+          "uploadedByName",
+          "createdAt"
+        ]
+      },
       "UserRole": {
         "type": "string",
         "enum": [
           "ADMIN",
-          "FINANCE",
-          "POOL_HEAD",
+          "HEAD_MECHANIC",
           "SURVEYOR",
-          "MECHANIC",
+          "WAREHOUSE_ADMIN",
+          "FINANCE",
           "VIEWER"
         ]
       },
@@ -1989,6 +4041,2208 @@
           "externalRef": {
             "type": "string",
             "description": "ID sasis yang sama di ATMS (sinkron master data)"
+          }
+        }
+      },
+      "RetreadStatus": {
+        "type": "string",
+        "enum": [
+          "R0",
+          "R1",
+          "R2",
+          "R3",
+          "AFKIR"
+        ]
+      },
+      "BrandTier": {
+        "type": "string",
+        "enum": [
+          "TIER_1",
+          "TIER_2",
+          "TIER_3"
+        ]
+      },
+      "TireBrandRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Michelin"
+          },
+          "tier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrandTier"
+              }
+            ]
+          },
+          "toleranceMultiplier": {
+            "type": "number",
+            "example": 1.2
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "toleranceMultiplier"
+        ]
+      },
+      "TireLocationType": {
+        "type": "string",
+        "enum": [
+          "MOUNTED_HEAD",
+          "MOUNTED_CHASSIS",
+          "WAREHOUSE",
+          "RETREAD",
+          "DISPOSED"
+        ]
+      },
+      "UnitRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "TRK-001",
+            "description": "unitCode (truk) atau chassisCode (sasis)"
+          },
+          "plateNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "plateNumber"
+        ]
+      },
+      "WheelPosition": {
+        "type": "string",
+        "enum": [
+          "H1",
+          "H2",
+          "H3",
+          "H4",
+          "H5",
+          "H6",
+          "S1",
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "C7",
+          "C8",
+          "C9",
+          "C10",
+          "C11",
+          "C12"
+        ]
+      },
+      "TireOverrideDto": {
+        "type": "object",
+        "properties": {
+          "extraKm": {
+            "type": "number",
+            "example": 5000
+          },
+          "reason": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byUserId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "extraKm",
+          "reason",
+          "at",
+          "byUserId"
+        ]
+      },
+      "ExpiryDto": {
+        "type": "object",
+        "properties": {
+          "expiryDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-11-20"
+          },
+          "rule": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "WAREHOUSE_UNUSED_5Y",
+              "NEW_TIRE_IN_USE_1Y"
+            ]
+          },
+          "daysRemaining": {
+            "type": "number",
+            "nullable": true
+          },
+          "isExpired": {
+            "type": "boolean"
+          },
+          "isExpiringSoon": {
+            "type": "boolean",
+            "description": "H-30 sebelum kedaluwarsa"
+          }
+        },
+        "required": [
+          "expiryDate",
+          "rule",
+          "daysRemaining",
+          "isExpired",
+          "isExpiringSoon"
+        ]
+      },
+      "TireHealthStatus": {
+        "type": "string",
+        "enum": [
+          "GOOD",
+          "WARNING",
+          "CRITICAL"
+        ]
+      },
+      "TireEvaluationDto": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "axleType": {
+            "type": "string",
+            "enum": [
+              "steer",
+              "drive",
+              "trailer"
+            ]
+          },
+          "kmElapsed": {
+            "type": "number"
+          },
+          "maxAllowedKm": {
+            "type": "number"
+          },
+          "remainingKm": {
+            "type": "number"
+          },
+          "wearPercentage": {
+            "type": "number",
+            "description": "0–100"
+          },
+          "healthStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireHealthStatus"
+              }
+            ]
+          },
+          "ruleViolations": {
+            "description": "Pelanggaran (memblokir) → CRITICAL",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ruleWarnings": {
+            "description": "Peringatan (tidak memblokir) → WARNING",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiry": {
+            "$ref": "#/components/schemas/ExpiryDto"
+          }
+        },
+        "required": [
+          "position",
+          "axleType",
+          "kmElapsed",
+          "maxAllowedKm",
+          "remainingKm",
+          "wearPercentage",
+          "healthStatus",
+          "ruleViolations",
+          "ruleWarnings",
+          "expiry"
+        ]
+      },
+      "TireDisposition": {
+        "type": "string",
+        "enum": [
+          "SCRAPPED",
+          "SOLD"
+        ]
+      },
+      "TireResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/TireBrandRefDto"
+          },
+          "size": {
+            "type": "string",
+            "nullable": true
+          },
+          "treadPattern": {
+            "type": "string",
+            "nullable": true
+          },
+          "productionYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "purchaseDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchasePrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "null untuk role selain Admin/Finance"
+          },
+          "supplierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "warehouseEntryDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstInstalledAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "retreadStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RetreadStatus"
+              }
+            ]
+          },
+          "locationType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireLocationType"
+              }
+            ]
+          },
+          "lifecycleStatus": {
+            "type": "string",
+            "enum": [
+              "MOUNTED",
+              "WAREHOUSE",
+              "RETREAD",
+              "PENDING_DISPOSAL",
+              "DISPOSED_SCRAPPED",
+              "DISPOSED_SOLD"
+            ]
+          },
+          "currentVehicle": {
+            "nullable": true,
+            "description": "Truk (posisi H1–H6, S1)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitRefDto"
+              }
+            ]
+          },
+          "currentChassis": {
+            "nullable": true,
+            "description": "Sasis (posisi C1–C12)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitRefDto"
+              }
+            ]
+          },
+          "currentPosition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "mountedOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "accumulatedKm": {
+            "type": "number"
+          },
+          "punctureByCycle": {
+            "type": "object",
+            "example": {
+              "R0": 1,
+              "R1": 0
+            }
+          },
+          "totalPunctures": {
+            "type": "number"
+          },
+          "lastPhysicalPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "lastTreadDepthMm": {
+            "type": "number",
+            "nullable": true
+          },
+          "lastPressurePsi": {
+            "type": "number",
+            "nullable": true
+          },
+          "lastInspectionDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "override": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireOverrideDto"
+              }
+            ]
+          },
+          "expiry": {
+            "$ref": "#/components/schemas/ExpiryDto"
+          },
+          "evaluation": {
+            "nullable": true,
+            "description": "Hanya untuk ban terpasang",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireEvaluationDto"
+              }
+            ]
+          },
+          "finalDisposition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireDisposition"
+              }
+            ]
+          },
+          "disposedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "disposalReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "salePrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "null untuk role selain Admin/Finance"
+          },
+          "buyerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "serialNumber",
+          "brand",
+          "size",
+          "treadPattern",
+          "productionYear",
+          "purchaseDate",
+          "purchasePrice",
+          "supplierName",
+          "warehouseEntryDate",
+          "firstInstalledAt",
+          "retreadStatus",
+          "locationType",
+          "lifecycleStatus",
+          "currentVehicle",
+          "currentChassis",
+          "currentPosition",
+          "mountedOdometerKm",
+          "accumulatedKm",
+          "punctureByCycle",
+          "totalPunctures",
+          "lastPhysicalPercent",
+          "lastTreadDepthMm",
+          "lastPressurePsi",
+          "lastInspectionDate",
+          "override",
+          "expiry",
+          "evaluation",
+          "finalDisposition",
+          "disposedAt",
+          "disposalReason",
+          "salePrice",
+          "buyerName",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InitialInstallDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-01-10"
+          },
+          "plateNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "position": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "physicalPercent": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "plateNumber",
+          "unitCode",
+          "position",
+          "physicalPercent"
+        ]
+      },
+      "TireEventType": {
+        "type": "string",
+        "enum": [
+          "PURCHASED",
+          "RECEIVED_TO_WAREHOUSE",
+          "INSTALLED",
+          "REMOVED",
+          "ROTATED",
+          "TRANSFERRED",
+          "SPARE_SWAP",
+          "INSPECTED",
+          "PUNCTURE_REPAIRED",
+          "SENT_TO_RETREAD",
+          "RETREADED",
+          "OVERRIDE_APPROVED",
+          "MARKED_AFKIR",
+          "DISPOSED_SCRAPPED",
+          "DISPOSED_SOLD"
+        ]
+      },
+      "TireEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tireId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "eventType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireEventType"
+              }
+            ]
+          },
+          "eventDate": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "fromLocationType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireLocationType"
+              }
+            ]
+          },
+          "fromPosition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "toLocationType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireLocationType"
+              }
+            ]
+          },
+          "toPosition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "plateNumberSnapshot": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nopol saat kejadian"
+          },
+          "unitCodeSnapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "odometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "kmDelta": {
+            "type": "number",
+            "nullable": true
+          },
+          "physicalPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "retreadStatusBefore": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RetreadStatus"
+              }
+            ]
+          },
+          "retreadStatusAfter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RetreadStatus"
+              }
+            ]
+          },
+          "retreadCycle": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RetreadStatus"
+              }
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "null untuk role selain Admin/Finance"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachments": {
+            "description": "Bukti foto (mis. toleransi mekanik)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tireId",
+          "serialNumber",
+          "eventType",
+          "eventDate",
+          "fromLocationType",
+          "fromPosition",
+          "toLocationType",
+          "toPosition",
+          "plateNumberSnapshot",
+          "unitCodeSnapshot",
+          "odometerKm",
+          "kmDelta",
+          "physicalPercent",
+          "retreadStatusBefore",
+          "retreadStatusAfter",
+          "retreadCycle",
+          "amount",
+          "notes",
+          "actorName",
+          "attachments",
+          "createdAt"
+        ]
+      },
+      "TireLifecycleResponseDto": {
+        "type": "object",
+        "properties": {
+          "tire": {
+            "description": "Identitas, kondisi & lokasi terakhir, status akhir",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireResponseDto"
+              }
+            ]
+          },
+          "initialInstall": {
+            "nullable": true,
+            "description": "Nopol, posisi & kondisi awal saat pertama dipasang",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InitialInstallDto"
+              }
+            ]
+          },
+          "finalDisposition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireDisposition"
+              }
+            ]
+          },
+          "photos": {
+            "description": "Foto kondisi ban (TIRE_PHOTO)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentResponseDto"
+            }
+          },
+          "events": {
+            "description": "Timeline lengkap, urut waktu",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TireEventResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tire",
+          "initialInstall",
+          "finalDisposition",
+          "photos",
+          "events"
+        ]
+      },
+      "CreateTireDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "example": "BX-4001",
+            "description": "Nomor seri ban (unik)"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "size": {
+            "type": "string",
+            "example": "10.00-20 16PR"
+          },
+          "treadPattern": {
+            "type": "string",
+            "example": "Lug"
+          },
+          "productionYear": {
+            "type": "number",
+            "example": 2026,
+            "description": "Tahun pembuatan (DOT)"
+          },
+          "purchaseDate": {
+            "type": "string",
+            "example": "2026-11-20"
+          },
+          "purchasePrice": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Harga beli — hanya Admin/Finance"
+          },
+          "supplierName": {
+            "type": "string",
+            "example": "PT Boxer (Karet Medan)"
+          },
+          "warehouseEntryDate": {
+            "type": "string",
+            "example": "2026-11-25",
+            "description": "Default: hari ini (acuan expired 5 tahun)"
+          },
+          "retreadStatus": {
+            "type": "string",
+            "enum": [
+              "R0",
+              "R1",
+              "R2",
+              "R3"
+            ],
+            "default": "R0"
+          }
+        },
+        "required": [
+          "serialNumber",
+          "brandId"
+        ]
+      },
+      "UpdateTireDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "example": "BX-4001",
+            "description": "Nomor seri ban (unik)"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "size": {
+            "type": "string",
+            "example": "10.00-20 16PR"
+          },
+          "treadPattern": {
+            "type": "string",
+            "example": "Lug"
+          },
+          "productionYear": {
+            "type": "number",
+            "example": 2026,
+            "description": "Tahun pembuatan (DOT)"
+          },
+          "purchaseDate": {
+            "type": "string",
+            "example": "2026-11-20"
+          },
+          "purchasePrice": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Harga beli — hanya Admin/Finance"
+          },
+          "supplierName": {
+            "type": "string",
+            "example": "PT Boxer (Karet Medan)"
+          }
+        }
+      },
+      "MountTireDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Truk (posisi H1–H6, S1; atau C1–C12 = sasis yang sedang digandeng)"
+          },
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sasis (posisi C1–C12), mis. sasis di pool"
+          },
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Tanggal pemasangan. Default: hari ini; boleh tanggal lampau untuk input data historis (go-live), tidak boleh di masa depan"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Pasang ban baru dari gudang"
+          }
+        },
+        "required": [
+          "position"
+        ]
+      },
+      "TireActionResultDto": {
+        "type": "object",
+        "properties": {
+          "tire": {
+            "$ref": "#/components/schemas/TireResponseDto"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tire",
+          "warnings"
+        ]
+      },
+      "UnmountTireDto": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "RETREAD",
+              "AFKIR"
+            ],
+            "description": "GUDANG, kirim VULKANISIR, atau AFKIR"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Diganti ban baru"
+          }
+        },
+        "required": [
+          "destination"
+        ]
+      },
+      "MoveTireDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Truk (posisi H1–H6, S1; atau C1–C12 = sasis yang sedang digandeng)"
+          },
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sasis (posisi C1–C12), mis. sasis di pool"
+          },
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "example": "Rotasi silang H3 ↔ H5"
+          }
+        },
+        "required": [
+          "position"
+        ]
+      },
+      "ReplaceTireDto": {
+        "type": "object",
+        "properties": {
+          "replacementTireId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Ban pengganti dari gudang"
+          },
+          "sourceDestination": {
+            "type": "string",
+            "enum": [
+              "WAREHOUSE",
+              "RETREAD",
+              "AFKIR"
+            ],
+            "description": "Tujuan ban lama"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Fisik kritis 35%"
+          }
+        },
+        "required": [
+          "replacementTireId",
+          "sourceDestination"
+        ]
+      },
+      "CompleteRetreadDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Biaya vulkanisir — hanya Admin/Finance"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Jasa Retread PT Boxer"
+          }
+        }
+      },
+      "MarkAfkirDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Casing retak"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Default: hari ini; tidak boleh di masa depan"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "DisposeTireDto": {
+        "type": "object",
+        "properties": {
+          "disposition": {
+            "description": "SCRAPPED = dimusnahkan, SOLD = dijual",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireDisposition"
+              }
+            ]
+          },
+          "disposedAt": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Default: hari ini"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Afkir 3x bocor"
+          },
+          "salePrice": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Wajib jika SOLD"
+          },
+          "buyerName": {
+            "type": "string",
+            "example": "CV Karet Bekas Jaya",
+            "description": "Wajib jika SOLD"
+          }
+        },
+        "required": [
+          "disposition",
+          "reason"
+        ]
+      },
+      "MechanicOverrideDto": {
+        "type": "object",
+        "properties": {
+          "extraKm": {
+            "type": "number",
+            "default": 5000,
+            "minimum": 500,
+            "maximum": 5000,
+            "description": "Tambahan batas KM (maks. +5.000)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Fisik kembangan masih tebal (>60%) & merata, rute tol datar"
+          },
+          "attachmentIds": {
+            "description": "SOP: wajib ≥1 foto kategori TIRE_OVERRIDE_PHOTO (hasil POST /attachments)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "attachmentIds"
+        ]
+      },
+      "RecordPunctureDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 3
+          },
+          "retreadCycle": {
+            "type": "string",
+            "enum": [
+              "R0",
+              "R1",
+              "R2",
+              "R3"
+            ],
+            "description": "Default: siklus vulkanisir ban saat ini"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Default: hari ini"
+          },
+          "notes": {
+            "type": "string",
+            "example": "Tertusuk paku di tol"
+          }
+        }
+      },
+      "AttachTirePhotosDto": {
+        "type": "object",
+        "properties": {
+          "attachmentIds": {
+            "description": "Foto kategori TIRE_PHOTO (hasil POST /attachments)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "attachmentIds"
+        ]
+      },
+      "PunctureByCycleDto": {
+        "type": "object",
+        "properties": {
+          "R0": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "R1": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "R2": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "R3": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          }
+        }
+      },
+      "ActionRecommendation": {
+        "type": "string",
+        "enum": [
+          "KEEP",
+          "INFLATE",
+          "ROTATE",
+          "REPLACE_SERVICE"
+        ]
+      },
+      "CreateTireInspectionDto": {
+        "type": "object",
+        "properties": {
+          "inspectionDate": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Default: hari ini; tidak boleh di masa depan"
+          },
+          "physicalPercent": {
+            "type": "number",
+            "example": 65,
+            "description": "Kondisi fisik tapak (%) dari surveyor"
+          },
+          "treadDepthMm": {
+            "type": "number",
+            "example": 11.5
+          },
+          "pressurePsi": {
+            "type": "number",
+            "example": 115
+          },
+          "odometerKm": {
+            "type": "number",
+            "example": 146250,
+            "description": "Odometer truk saat inspeksi (dicatat jika lebih besar dari yang terakhir)"
+          },
+          "retreadStatusObserved": {
+            "type": "string",
+            "enum": [
+              "R0",
+              "R1",
+              "R2",
+              "R3"
+            ],
+            "description": "Koreksi status casing hasil pengecekan fisik"
+          },
+          "visualDamages": {
+            "example": [
+              "Benjol",
+              "Sobek samping"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "punctureByCycle": {
+            "description": "Jumlah tambal per siklus (menggantikan data sebelumnya)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PunctureByCycleDto"
+              }
+            ]
+          },
+          "actionRecommendation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActionRecommendation"
+              }
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "attachmentIds": {
+            "description": "Foto bukti kategori TIRE_INSPECTION_PHOTO (hasil POST /attachments), maks. 10",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "physicalPercent"
+        ]
+      },
+      "CreateTireBrandDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Michelin"
+          },
+          "tier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrandTier"
+              }
+            ]
+          },
+          "toleranceMultiplier": {
+            "type": "number",
+            "example": 1.2,
+            "description": "Pengali batas KM gandar (Michelin 1.2, Tier 2 1.0, Budget 0.8)"
+          },
+          "standardPrice": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Harga acuan — hanya Admin/Finance yang melihat"
+          }
+        },
+        "required": [
+          "name",
+          "tier",
+          "toleranceMultiplier"
+        ]
+      },
+      "TireBrandResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrandTier"
+              }
+            ]
+          },
+          "toleranceMultiplier": {
+            "type": "number"
+          },
+          "standardPrice": {
+            "type": "string",
+            "nullable": true,
+            "description": "null untuk role selain Admin/Finance"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "toleranceMultiplier",
+          "standardPrice"
+        ]
+      },
+      "UpdateTireBrandDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Michelin"
+          },
+          "tier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrandTier"
+              }
+            ]
+          },
+          "toleranceMultiplier": {
+            "type": "number",
+            "example": 1.2,
+            "description": "Pengali batas KM gandar (Michelin 1.2, Tier 2 1.0, Budget 0.8)"
+          },
+          "standardPrice": {
+            "type": "string",
+            "example": "3650000.00",
+            "description": "Harga acuan — hanya Admin/Finance yang melihat"
+          }
+        }
+      },
+      "WheelSlotDto": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WheelPosition"
+              }
+            ]
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "HEAD",
+              "SPARE",
+              "CHASSIS"
+            ]
+          },
+          "tire": {
+            "nullable": true,
+            "description": "null = slot kosong (TireResponse.evaluation berisi hasil decision matrix)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TireResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "position",
+          "section",
+          "tire"
+        ]
+      },
+      "ReadinessSummaryDto": {
+        "type": "object",
+        "properties": {
+          "expectedCount": {
+            "type": "number",
+            "description": "Slot aktif tanpa S1: 6 (Bobtail) / 14 / 18"
+          },
+          "installedCount": {
+            "type": "number"
+          },
+          "missingCount": {
+            "type": "number"
+          },
+          "criticalCount": {
+            "type": "number"
+          },
+          "warningCount": {
+            "type": "number"
+          },
+          "isGrounded": {
+            "type": "boolean",
+            "description": "true = DITAHAN DI POOL: belum ada ban, ada ban kritis, atau ban belum lengkap. S1 kosong tidak menahan unit."
+          },
+          "readinessPercent": {
+            "type": "number",
+            "description": "(terpasang − kritis) / slot aktif × 100"
+          },
+          "groundedReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedCount",
+          "installedCount",
+          "missingCount",
+          "criticalCount",
+          "warningCount",
+          "isGrounded",
+          "readinessPercent",
+          "groundedReasons"
+        ]
+      },
+      "WheelLayoutResponseDto": {
+        "type": "object",
+        "properties": {
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitRefDto"
+              }
+            ]
+          },
+          "chassis": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitRefDto"
+              }
+            ]
+          },
+          "isBobtail": {
+            "type": "boolean"
+          },
+          "vehicleOdometerKm": {
+            "type": "number",
+            "nullable": true,
+            "description": "Odometer truk terakhir"
+          },
+          "chassisOdometerKm": {
+            "type": "number",
+            "nullable": true,
+            "description": "Odometer virtual sasis (jarak tarik kumulatif)"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WheelSlotDto"
+            }
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/ReadinessSummaryDto"
+          }
+        },
+        "required": [
+          "vehicle",
+          "chassis",
+          "isBobtail",
+          "vehicleOdometerKm",
+          "chassisOdometerKm",
+          "slots",
+          "readiness"
+        ]
+      },
+      "AuditSummaryDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "totalVehicles": {
+            "type": "number"
+          },
+          "pendingCount": {
+            "type": "number"
+          },
+          "dueSoonCount": {
+            "type": "number"
+          },
+          "overdueCount": {
+            "type": "number"
+          },
+          "rescheduledCount": {
+            "type": "number"
+          },
+          "completedCount": {
+            "type": "number",
+            "description": "Sudah diaudit bulan ini (ban + BAP)"
+          },
+          "wellControlledCount": {
+            "type": "number",
+            "description": "Truk dengan tier TERKONTROL_BAIK atau CUKUP_TERKONTROL (6 bulan terakhir)"
+          }
+        },
+        "required": [
+          "period",
+          "totalVehicles",
+          "pendingCount",
+          "dueSoonCount",
+          "overdueCount",
+          "rescheduledCount",
+          "completedCount",
+          "wellControlledCount"
+        ]
+      },
+      "AuditVehicleRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCode": {
+            "type": "string",
+            "example": "TRK-001"
+          },
+          "plateNumber": {
+            "type": "string",
+            "example": "B 9123 UEK"
+          }
+        },
+        "required": [
+          "id",
+          "unitCode",
+          "plateNumber"
+        ]
+      },
+      "ComplianceItemDto": {
+        "type": "object",
+        "properties": {
+          "vehicle": {
+            "$ref": "#/components/schemas/AuditVehicleRefDto"
+          },
+          "totalCycles": {
+            "type": "number",
+            "description": "Siklus yang sudah tertutup (selesai atau lewat jatuh tempo)"
+          },
+          "onTimeCount": {
+            "type": "number"
+          },
+          "onTimeRatePercent": {
+            "type": "number"
+          },
+          "totalReschedules": {
+            "type": "number"
+          },
+          "avgDelayDays": {
+            "type": "number"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "TERKONTROL_BAIK",
+              "CUKUP_TERKONTROL",
+              "KURANG_TERKONTROL"
+            ],
+            "description": "≥80% TERKONTROL_BAIK, ≥50% CUKUP_TERKONTROL"
+          },
+          "currentStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "COMPLETED",
+              "DUE_SOON",
+              "RESCHEDULED",
+              "OVERDUE"
+            ]
+          },
+          "tireDoneThisMonth": {
+            "type": "boolean"
+          },
+          "surveyorDoneThisMonth": {
+            "type": "boolean"
+          },
+          "completedThisMonth": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "vehicle",
+          "totalCycles",
+          "onTimeCount",
+          "onTimeRatePercent",
+          "totalReschedules",
+          "avgDelayDays",
+          "tier",
+          "currentStatus",
+          "tireDoneThisMonth",
+          "surveyorDoneThisMonth",
+          "completedThisMonth"
+        ]
+      },
+      "MonthlyAuditResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/AuditVehicleRefDto"
+          },
+          "periodMonth": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "periodLabel": {
+            "type": "string",
+            "example": "Desember 2026"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-31",
+            "description": "Jatuh tempo asli (akhir bulan)"
+          },
+          "rescheduledTo": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-07"
+          },
+          "effectiveDueDate": {
+            "type": "string",
+            "example": "2027-01-07",
+            "description": "rescheduledTo ?? dueDate"
+          },
+          "rescheduleReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "rescheduleCount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "COMPLETED",
+              "DUE_SOON",
+              "RESCHEDULED",
+              "OVERDUE"
+            ],
+            "description": "Dihitung dari tanggal (tidak disimpan)"
+          },
+          "daysUntilDue": {
+            "type": "number",
+            "description": "Negatif = sudah lewat"
+          },
+          "daysDelay": {
+            "type": "number",
+            "description": "Hari keterlambatan dari jatuh tempo asli"
+          },
+          "isOnTime": {
+            "type": "boolean",
+            "description": "Selesai tepat waktu tanpa dispensasi"
+          },
+          "tireInspectionCompletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "vehicleInspectionCompletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Terisi jika inspeksi ban DAN BAP selesai"
+          },
+          "tireInspectionCount": {
+            "type": "number",
+            "description": "Jumlah inspeksi ban yang tertaut ke audit ini"
+          },
+          "vehicleInspectionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "BAP terakhir yang disubmit untuk bulan ini"
+          },
+          "surveyorName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "vehicle",
+          "periodMonth",
+          "periodLabel",
+          "dueDate",
+          "rescheduledTo",
+          "effectiveDueDate",
+          "rescheduleReason",
+          "rescheduleCount",
+          "status",
+          "daysUntilDue",
+          "daysDelay",
+          "isOnTime",
+          "tireInspectionCompletedAt",
+          "vehicleInspectionCompletedAt",
+          "completedAt",
+          "tireInspectionCount",
+          "vehicleInspectionId",
+          "surveyorName"
+        ]
+      },
+      "PeriodQueryDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "example": "2026-12",
+            "description": "YYYY-MM. Default: bulan ini"
+          }
+        }
+      },
+      "ExtendAuditDto": {
+        "type": "object",
+        "properties": {
+          "extendDays": {
+            "type": "number",
+            "example": 7,
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Perpanjang berapa hari (dari jatuh tempo, atau dari hari ini jika sudah lewat)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Unit membawa kontainer ekspor ke Pelabuhan Belawan (closing kapal)"
+          }
+        },
+        "required": [
+          "extendDays",
+          "reason"
+        ]
+      },
+      "InspectionSection": {
+        "type": "string",
+        "enum": [
+          "TOOLS_DOCUMENTS",
+          "FRONT",
+          "RIGHT_SIDE",
+          "LEFT_SIDE",
+          "CABIN",
+          "LIGHTS",
+          "CHASSIS"
+        ]
+      },
+      "ItemCondition": {
+        "type": "string",
+        "enum": [
+          "B",
+          "R",
+          "H",
+          "T",
+          "RM",
+          "RB"
+        ]
+      },
+      "ChecklistItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "doc-stnk"
+          },
+          "label": {
+            "type": "string",
+            "example": "STNK Asli"
+          },
+          "section": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InspectionSection"
+              }
+            ]
+          },
+          "allowedConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemCondition"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "section",
+          "allowedConditions"
+        ]
+      },
+      "VehicleInspectionStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "SUBMITTED",
+          "APPROVED"
+        ]
+      },
+      "InspectionUnitRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "plateNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "plateNumber"
+        ]
+      },
+      "BatteryUnitDto": {
+        "type": "object",
+        "properties": {
+          "brand": {
+            "type": "string",
+            "example": "GS Astra"
+          },
+          "serialNumber": {
+            "type": "string",
+            "example": "GS-2026-001"
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "B",
+              "RM",
+              "RB",
+              "H"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition"
+        ]
+      },
+      "BatteryChecksDto": {
+        "type": "object",
+        "properties": {
+          "battery1": {
+            "$ref": "#/components/schemas/BatteryUnitDto"
+          },
+          "battery2": {
+            "$ref": "#/components/schemas/BatteryUnitDto"
+          },
+          "caseLockedWithChain": {
+            "type": "boolean",
+            "description": "Rumah aki terkunci rantai & gembok"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "battery1",
+          "battery2",
+          "caseLockedWithChain"
+        ]
+      },
+      "FitnessDto": {
+        "type": "object",
+        "properties": {
+          "isFitForDispatch": {
+            "type": "boolean"
+          },
+          "totalDefects": {
+            "type": "number"
+          },
+          "damagedComponentsCount": {
+            "type": "number"
+          },
+          "missingToolsCount": {
+            "type": "number"
+          },
+          "damagedToolsCount": {
+            "type": "number"
+          },
+          "hasBatteryIssues": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isFitForDispatch",
+          "totalDefects",
+          "damagedComponentsCount",
+          "missingToolsCount",
+          "damagedToolsCount",
+          "hasBatteryIssues"
+        ]
+      },
+      "InspectionItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "itemCode": {
+            "type": "string"
+          },
+          "itemLabel": {
+            "type": "string"
+          },
+          "section": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InspectionSection"
+              }
+            ]
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCondition"
+              }
+            ]
+          },
+          "documentExpiryDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "itemCode",
+          "itemLabel",
+          "section",
+          "condition",
+          "documentExpiryDate",
+          "notes"
+        ]
+      },
+      "VehicleInspectionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inspectionNumber": {
+            "type": "string",
+            "example": "BAP/2026/12/0001"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInspectionStatus"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/InspectionUnitRefDto"
+          },
+          "chassis": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InspectionUnitRefDto"
+              }
+            ]
+          },
+          "monthlyAuditId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "inspectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "odometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "locationName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "verifierName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Petugas verifikasi = akun login"
+          },
+          "battery": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BatteryChecksDto"
+              }
+            ]
+          },
+          "overallNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "fitness": {
+            "$ref": "#/components/schemas/FitnessDto"
+          },
+          "hasDriverPhoto": {
+            "type": "boolean",
+            "description": "SOP: foto pengemudi di depan unit sudah dilampirkan (syarat submit)"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentResponseDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionItemResponseDto"
+            }
+          },
+          "totalChecklistItems": {
+            "type": "number",
+            "example": 62
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "inspectionNumber",
+          "status",
+          "vehicle",
+          "chassis",
+          "monthlyAuditId",
+          "inspectedAt",
+          "odometerKm",
+          "locationName",
+          "driverName",
+          "mechanicName",
+          "verifierName",
+          "battery",
+          "overallNotes",
+          "fitness",
+          "hasDriverPhoto",
+          "attachments",
+          "items",
+          "totalChecklistItems",
+          "submittedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InspectionItemDto": {
+        "type": "object",
+        "properties": {
+          "itemCode": {
+            "type": "string",
+            "example": "doc-stnk",
+            "description": "Kode item dari GET /vehicle-inspections/checklist"
+          },
+          "condition": {
+            "description": "Tools/dokumen: B R H T · Komponen: B RM RB H",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCondition"
+              }
+            ]
+          },
+          "documentExpiryDate": {
+            "type": "string",
+            "example": "2027-03-31",
+            "description": "Masa berlaku dokumen (STNK, KIR, STID, APAR)"
+          },
+          "notes": {
+            "type": "string",
+            "description": "Catatan mekanik"
+          }
+        },
+        "required": [
+          "itemCode",
+          "condition"
+        ]
+      },
+      "CreateVehicleInspectionDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Default: sasis yang sedang digandeng truk"
+          },
+          "inspectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: sekarang"
+          },
+          "odometerKm": {
+            "type": "number",
+            "example": 146250
+          },
+          "locationName": {
+            "type": "string",
+            "example": "Pool Cakung - Jakarta Timur"
+          },
+          "driverName": {
+            "type": "string",
+            "example": "Rudi Hartono"
+          },
+          "mechanicName": {
+            "type": "string",
+            "example": "Slamet Riyadi"
+          },
+          "battery": {
+            "$ref": "#/components/schemas/BatteryChecksDto"
+          },
+          "items": {
+            "description": "Boleh sebagian saat DRAFT; wajib lengkap 62 item saat submit",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionItemDto"
+            }
+          },
+          "overallNotes": {
+            "type": "string"
+          },
+          "attachmentIds": {
+            "description": "Lampiran baru (hasil POST /attachments): BAP_DRIVER_PHOTO (SOP, wajib ≥1 sebelum submit) / BAP_DOCUMENT. Ditambahkan ke lampiran yang sudah ada",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "vehicleId"
+        ]
+      },
+      "UpdateVehicleInspectionDto": {
+        "type": "object",
+        "properties": {
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Default: sasis yang sedang digandeng truk"
+          },
+          "inspectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: sekarang"
+          },
+          "odometerKm": {
+            "type": "number",
+            "example": 146250
+          },
+          "locationName": {
+            "type": "string",
+            "example": "Pool Cakung - Jakarta Timur"
+          },
+          "driverName": {
+            "type": "string",
+            "example": "Rudi Hartono"
+          },
+          "mechanicName": {
+            "type": "string",
+            "example": "Slamet Riyadi"
+          },
+          "battery": {
+            "$ref": "#/components/schemas/BatteryChecksDto"
+          },
+          "items": {
+            "description": "Boleh sebagian saat DRAFT; wajib lengkap 62 item saat submit",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionItemDto"
+            }
+          },
+          "overallNotes": {
+            "type": "string"
+          },
+          "attachmentIds": {
+            "description": "Lampiran baru (hasil POST /attachments): BAP_DRIVER_PHOTO (SOP, wajib ≥1 sebelum submit) / BAP_DOCUMENT. Ditambahkan ke lampiran yang sudah ada",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       }

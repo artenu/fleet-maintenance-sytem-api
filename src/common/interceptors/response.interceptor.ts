@@ -1,5 +1,6 @@
 import {
   Injectable,
+  StreamableFile,
   type CallHandler,
   type ExecutionContext,
   type NestInterceptor,
@@ -16,11 +17,15 @@ export interface SuccessResponse<T> {
   meta?: PaginationMeta;
 }
 
-/** Wraps every successful response: `{ success, message, data, meta? }` (Artenu v2.3 §8.2). */
+/**
+ * Wraps every successful response: `{ success, message, data, meta? }` (Artenu v2.3 §8.2).
+ * File downloads (StreamableFile) are sent as they are.
+ */
 @Injectable()
-export class ResponseInterceptor<T>
-  implements NestInterceptor<T, SuccessResponse<T | unknown[]>>
-{
+export class ResponseInterceptor<T> implements NestInterceptor<
+  T,
+  SuccessResponse<T | unknown[]> | StreamableFile
+> {
   private readonly reflector: Reflector;
 
   constructor(reflector: Reflector) {
@@ -30,15 +35,18 @@ export class ResponseInterceptor<T>
   intercept(
     context: ExecutionContext,
     next: CallHandler<T>,
-  ): Observable<SuccessResponse<T | unknown[]>> {
+  ): Observable<SuccessResponse<T | unknown[]> | StreamableFile> {
     const message =
-      this.reflector.getAllAndOverride<string | undefined>(RESPONSE_MESSAGE_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? 'Berhasil';
+      this.reflector.getAllAndOverride<string | undefined>(
+        RESPONSE_MESSAGE_KEY,
+        [context.getHandler(), context.getClass()],
+      ) ?? 'Berhasil';
 
     return next.handle().pipe(
       map((result) => {
+        if (result instanceof StreamableFile) {
+          return result;
+        }
         if (result instanceof Paginated) {
           return {
             success: true as const,

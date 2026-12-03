@@ -1,4 +1,9 @@
-import { formatDateOnly, isDateOnlyString, parseDateOnly, todayInTimeZone } from './date.js';
+import {
+  formatDateOnly,
+  isDateOnlyString,
+  parseDateOnly,
+  todayInTimeZone,
+} from './date.js';
 
 describe('date utils', () => {
   it('accepts only real YYYY-MM-DD dates', () => {

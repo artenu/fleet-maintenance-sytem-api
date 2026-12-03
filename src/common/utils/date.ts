@@ -9,7 +9,9 @@ export function isDateOnlyString(value: unknown): value is string {
     return false;
   }
   const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
 }
 
 /** "2026-11-30" → Date at UTC midnight (what a `date` column expects). */
@@ -28,7 +30,10 @@ export function formatDateOnly(value: Date | null): string | null {
  * "Today" in the business time zone (APP_TIMEZONE, e.g. Asia/Jakarta),
  * never the server's local zone (Artenu v2.3 §9.2).
  */
-export function todayInTimeZone(timeZone: string, now: Date = new Date()): string {
+export function todayInTimeZone(
+  timeZone: string,
+  now: Date = new Date(),
+): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',

@@ -16,8 +16,15 @@ function baseOptions(): CookieOptions {
   };
 }
 
-export function setRefreshCookie(response: Response, token: string, maxAgeMs: number): void {
-  response.cookie(REFRESH_COOKIE_NAME, token, { ...baseOptions(), maxAge: maxAgeMs });
+export function setRefreshCookie(
+  response: Response,
+  token: string,
+  maxAgeMs: number,
+): void {
+  response.cookie(REFRESH_COOKIE_NAME, token, {
+    ...baseOptions(),
+    maxAge: maxAgeMs,
+  });
 }
 
 export function clearRefreshCookie(response: Response): void {

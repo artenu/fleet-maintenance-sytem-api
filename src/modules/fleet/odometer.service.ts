@@ -3,6 +3,7 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { OdometerSource } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
@@ -27,7 +28,49 @@ export class OdometerService {
     this.auditLogs = auditLogs;
   }
 
-  async list(vehicleId: string, query: PaginationQueryDto): Promise<Paginated<OdometerReadingResponseDto>> {
+  /** Latest known odometer of a head (0 when nothing has been recorded yet). */
+  async latestKm(
+    vehicleId: string,
+    db: Pick<Prisma.TransactionClient, 'odometerReading'> = this.prisma,
+  ): Promise<number> {
+    const latest = await db.odometerReading.findFirst({
+      where: { vehicleId },
+      orderBy: [{ readAt: 'desc' }, { createdAt: 'desc' }],
+      select: { readingKm: true },
+    });
+    return latest?.readingKm ?? 0;
+  }
+
+  /**
+   * Records a reading taken during another workflow (e.g. a tire inspection) only if it
+   * moves the odometer forward; an older or equal value is ignored, never an error.
+   */
+  async recordIfNewer(
+    vehicleId: string,
+    readingKm: number,
+    source: OdometerSource,
+    actorName: string,
+    db: Pick<Prisma.TransactionClient, 'odometerReading'> = this.prisma,
+  ): Promise<boolean> {
+    if (readingKm <= (await this.latestKm(vehicleId, db))) {
+      return false;
+    }
+    await db.odometerReading.create({
+      data: {
+        vehicleId,
+        readingKm,
+        source,
+        readAt: new Date(),
+        createdByName: actorName,
+      },
+    });
+    return true;
+  }
+
+  async list(
+    vehicleId: string,
+    query: PaginationQueryDto,
+  ): Promise<Paginated<OdometerReadingResponseDto>> {
     const where = { vehicleId };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.odometerReading.findMany({
@@ -60,7 +103,12 @@ export class OdometerService {
     if (at.getTime() > Date.now() + FUTURE_TOLERANCE_MS) {
       throw new UnprocessableEntityException({
         message: 'Validasi gagal',
-        errors: [{ field: 'readAt', message: 'Waktu pembacaan tidak boleh di masa depan' }],
+        errors: [
+          {
+            field: 'readAt',
+            message: 'Waktu pembacaan tidak boleh di masa depan',
+          },
+        ],
       });
     }
 

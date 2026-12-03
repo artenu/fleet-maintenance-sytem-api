@@ -10,7 +10,13 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
@@ -43,8 +49,12 @@ export class ChassisController {
 
   @Get()
   @ResponseMessage('Data sasis berhasil diambil')
-  @ApiOperation({ summary: 'Daftar sasis (filter status, sumbu, ukuran, sedang digandeng)' })
-  list(@Query() query: ListChassisQueryDto): Promise<Paginated<ChassisResponseDto>> {
+  @ApiOperation({
+    summary: 'Daftar sasis (filter status, sumbu, ukuran, sedang digandeng)',
+  })
+  list(
+    @Query() query: ListChassisQueryDto,
+  ): Promise<Paginated<ChassisResponseDto>> {
     return this.chassis.list(query);
   }
 
@@ -74,7 +84,8 @@ export class ChassisController {
   @ResponseMessage('Data sasis berhasil diperbarui')
   @ApiOperation({
     summary: 'Ubah data sasis (Admin)',
-    description: 'Mengubah 3 sumbu → 2 sumbu ditolak (409) jika masih ada ban di posisi C9–C12.',
+    description:
+      'Mengubah 3 sumbu → 2 sumbu ditolak (409) jika masih ada ban di posisi C9–C12.',
   })
   @ApiOkResponse({ type: ChassisResponseDto })
   update(
@@ -89,7 +100,10 @@ export class ChassisController {
   @Delete(':id')
   @Roles(...MASTER_DATA_ROLES)
   @ResponseMessage('Sasis berhasil dihapus')
-  @ApiOperation({ summary: 'Hapus sasis (soft delete; ditolak jika sedang digandeng atau ada ban terpasang)' })
+  @ApiOperation({
+    summary:
+      'Hapus sasis (soft delete; ditolak jika sedang digandeng atau ada ban terpasang)',
+  })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthUser,

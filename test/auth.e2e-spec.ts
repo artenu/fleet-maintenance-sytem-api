@@ -9,7 +9,11 @@ import {
   type TestApp,
 } from './helpers/test-app.js';
 
-const ADMIN = { email: 'admin@test.local', password: 'Admin-Password-123', role: UserRole.ADMIN };
+const ADMIN = {
+  email: 'admin@test.local',
+  password: 'Admin-Password-123',
+  role: UserRole.ADMIN,
+};
 const SURVEYOR = {
   email: 'surveyor@test.local',
   password: 'Surveyor-Password-123',
@@ -44,15 +48,25 @@ describe('Auth & Users (e2e)', () => {
   describe('POST /auth/login', () => {
     it('rejects a wrong password and an unknown email with the same 401', async () => {
       const wrong = await login(ADMIN.email, 'wrong-password').expect(401);
-      const unknown = await login('nobody@test.local', 'whatever-123').expect(401);
-      expect(wrong.body).toEqual({ success: false, message: 'Email atau password salah' });
+      const unknown = await login('nobody@test.local', 'whatever-123').expect(
+        401,
+      );
+      expect(wrong.body).toEqual({
+        success: false,
+        message: 'Email atau password salah',
+      });
       expect(unknown.body).toEqual(wrong.body);
     });
 
     it('answers 422 with field errors for an invalid payload', async () => {
-      const res = await http.post('/api/v1/auth/login').send({ email: 'not-an-email' }).expect(422);
+      const res = await http
+        .post('/api/v1/auth/login')
+        .send({ email: 'not-an-email' })
+        .expect(422);
       expect(res.body.success).toBe(false);
-      const fields = (res.body.errors as Array<{ field: string }>).map((e) => e.field);
+      const fields = (res.body.errors as Array<{ field: string }>).map(
+        (e) => e.field,
+      );
       expect(fields).toEqual(expect.arrayContaining(['email', 'password']));
     });
 
@@ -60,12 +74,18 @@ describe('Auth & Users (e2e)', () => {
       const res = await login(ADMIN.email, ADMIN.password).expect(200);
       expect(res.body).toMatchObject({
         success: true,
-        data: { tokenType: 'Bearer', expiresIn: 900, user: { email: ADMIN.email, role: 'ADMIN' } },
+        data: {
+          tokenType: 'Bearer',
+          expiresIn: 900,
+          user: { email: ADMIN.email, role: 'ADMIN' },
+        },
       });
       expect(typeof res.body.data.accessToken).toBe('string');
       expect(JSON.stringify(res.body)).not.toMatch(/password|refresh/i);
 
-      const raw = ([] as string[]).concat(res.headers['set-cookie'] ?? []).join(';');
+      const raw = ([] as string[])
+        .concat(res.headers['set-cookie'] ?? [])
+        .join(';');
       expect(raw).toMatch(/fms_refresh=/);
       expect(raw).toMatch(/HttpOnly/i);
       expect(raw).toMatch(/SameSite=Strict/i);
@@ -76,7 +96,10 @@ describe('Auth & Users (e2e)', () => {
   describe('protected routes', () => {
     it('GET /auth/me needs a token (401) and returns the user with one', async () => {
       await http.get('/api/v1/auth/me').expect(401);
-      await http.get('/api/v1/auth/me').set('Authorization', 'Bearer not-a-jwt').expect(401);
+      await http
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer not-a-jwt')
+        .expect(401);
 
       const { body } = await login(ADMIN.email, ADMIN.password).expect(200);
       const me = await http
@@ -87,7 +110,9 @@ describe('Auth & Users (e2e)', () => {
     });
 
     it('enforces roles: surveyor gets 403 on /users, admin gets a paginated list', async () => {
-      const surveyor = await login(SURVEYOR.email, SURVEYOR.password).expect(200);
+      const surveyor = await login(SURVEYOR.email, SURVEYOR.password).expect(
+        200,
+      );
       await http
         .get('/api/v1/users')
         .set('Authorization', `Bearer ${surveyor.body.data.accessToken}`)
@@ -107,15 +132,24 @@ describe('Auth & Users (e2e)', () => {
       const first = await login(ADMIN.email, ADMIN.password).expect(200);
       const cookie1 = refreshCookieFrom(first.headers['set-cookie']);
 
-      const second = await http.post('/api/v1/auth/refresh').set('Cookie', cookie1).expect(200);
+      const second = await http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', cookie1)
+        .expect(200);
       const cookie2 = refreshCookieFrom(second.headers['set-cookie']);
       expect(cookie2).not.toEqual(cookie1);
       expect(typeof second.body.data.accessToken).toBe('string');
 
       // reuse of the spent token = theft signal
-      await http.post('/api/v1/auth/refresh').set('Cookie', cookie1).expect(401);
+      await http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', cookie1)
+        .expect(401);
       // ...which also kills the newer token of the same family
-      await http.post('/api/v1/auth/refresh').set('Cookie', cookie2).expect(401);
+      await http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', cookie2)
+        .expect(401);
     });
 
     it('logout revokes the session', async () => {
@@ -138,13 +172,24 @@ describe('Auth & Users (e2e)', () => {
         name: 'Mekanik Satu',
         email: 'Mekanik1@Test.local',
         password: 'Mekanik-Password-1',
-        role: 'MECHANIC',
+        role: 'HEAD_MECHANIC',
       };
-      const created = await http.post('/api/v1/users').set('Authorization', auth).send(payload).expect(201);
-      expect(created.body.data).toMatchObject({ email: 'mekanik1@test.local', role: 'MECHANIC' });
+      const created = await http
+        .post('/api/v1/users')
+        .set('Authorization', auth)
+        .send(payload)
+        .expect(201);
+      expect(created.body.data).toMatchObject({
+        email: 'mekanik1@test.local',
+        role: 'HEAD_MECHANIC',
+      });
       expect(created.body.data.passwordHash).toBeUndefined();
 
-      await http.post('/api/v1/users').set('Authorization', auth).send(payload).expect(409);
+      await http
+        .post('/api/v1/users')
+        .set('Authorization', auth)
+        .send(payload)
+        .expect(409);
       await http
         .post('/api/v1/users')
         .set('Authorization', auth)
@@ -161,10 +206,15 @@ describe('Auth & Users (e2e)', () => {
     });
 
     it('deactivation locks the user out immediately, even with a valid access token', async () => {
-      const surveyor = await login(SURVEYOR.email, SURVEYOR.password).expect(200);
+      const surveyor = await login(SURVEYOR.email, SURVEYOR.password).expect(
+        200,
+      );
       const surveyorAuth = `Bearer ${surveyor.body.data.accessToken}`;
       const surveyorCookie = refreshCookieFrom(surveyor.headers['set-cookie']);
-      await http.get('/api/v1/auth/me').set('Authorization', surveyorAuth).expect(200);
+      await http
+        .get('/api/v1/auth/me')
+        .set('Authorization', surveyorAuth)
+        .expect(200);
 
       const admin = await login(ADMIN.email, ADMIN.password).expect(200);
       await http
@@ -172,8 +222,14 @@ describe('Auth & Users (e2e)', () => {
         .set('Authorization', `Bearer ${admin.body.data.accessToken}`)
         .expect(200);
 
-      await http.get('/api/v1/auth/me').set('Authorization', surveyorAuth).expect(401);
-      await http.post('/api/v1/auth/refresh').set('Cookie', surveyorCookie).expect(401);
+      await http
+        .get('/api/v1/auth/me')
+        .set('Authorization', surveyorAuth)
+        .expect(401);
+      await http
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', surveyorCookie)
+        .expect(401);
       const again = await login(SURVEYOR.email, SURVEYOR.password).expect(403);
       expect(again.body.success).toBe(false);
     });

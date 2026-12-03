@@ -1,5 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 import { REFRESH_COOKIE_NAME } from './modules/auth/refresh-cookie.js';
 
 /** OpenAPI document shared by /api/docs and `npm run openapi:export`. */

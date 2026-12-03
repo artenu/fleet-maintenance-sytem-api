@@ -4,12 +4,11 @@ import { UserRole } from '../../generated/prisma/enums.js';
 export const MASTER_DATA_ROLES = [UserRole.ADMIN];
 
 /** Drop & Hook at the pool. */
-export const COUPLING_ROLES = [UserRole.ADMIN, UserRole.POOL_HEAD, UserRole.MECHANIC];
+export const COUPLING_ROLES = [UserRole.ADMIN, UserRole.HEAD_MECHANIC];
 
 /** Manual odometer input (when Hino Connect data is missing). */
 export const ODOMETER_ROLES = [
   UserRole.ADMIN,
-  UserRole.POOL_HEAD,
+  UserRole.HEAD_MECHANIC,
   UserRole.SURVEYOR,
-  UserRole.MECHANIC,
 ];

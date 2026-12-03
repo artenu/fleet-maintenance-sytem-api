@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { resolveTestDatabaseUrl } from './test/test-database-url.js';
 
@@ -20,6 +22,8 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'test-access-secret-at-least-32-characters-long',
       JWT_ACCESS_TTL_SECONDS: '900',
       JWT_REFRESH_TTL_DAYS: '7',
+      UPLOAD_DIR: join(tmpdir(), 'fms-e2e-uploads'),
+      MAX_UPLOAD_MB: '1',
     },
   },
 });

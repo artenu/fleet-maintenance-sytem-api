@@ -4,9 +4,13 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.validation.js';
+import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { FleetModule } from './modules/fleet/fleet.module.js';
+import { TiresModule } from './modules/tires/tires.module.js';
+import { MonthlyAuditsModule } from './modules/monthly-audits/monthly-audits.module.js';
+import { VehicleInspectionsModule } from './modules/vehicle-inspections/vehicle-inspections.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -40,10 +44,14 @@ const isProduction = env === 'production';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     PrismaModule,
     AuditLogsModule,
+    AttachmentsModule,
     HealthModule,
     UsersModule,
     AuthModule,
     FleetModule,
+    TiresModule,
+    MonthlyAuditsModule,
+    VehicleInspectionsModule,
   ],
   providers: [
     // Registered with useExisting so tests can override it (overrideProvider(ThrottlerGuard)).

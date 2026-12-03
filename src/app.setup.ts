@@ -13,7 +13,8 @@ import type { EnvironmentVariables } from './config/env.validation.js';
  * so tests run against exactly the same pipeline as production.
  */
 export function configureApp(app: INestApplication): void {
-  const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  const config =
+    app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
 
   app.setGlobalPrefix('api/v1');
   app.use(helmet());

@@ -39,13 +39,19 @@ export class ChangePasswordDto {
  * Keep the access token in memory only (never localStorage).
  */
 export class AuthTokenResponseDto {
-  @ApiProperty({ description: 'JWT access token — kirim sebagai header Authorization: Bearer <token>' })
+  @ApiProperty({
+    description:
+      'JWT access token — kirim sebagai header Authorization: Bearer <token>',
+  })
   accessToken: string;
 
   @ApiProperty({ example: 'Bearer' })
   tokenType: 'Bearer';
 
-  @ApiProperty({ example: 900, description: 'Masa berlaku access token (detik)' })
+  @ApiProperty({
+    example: 900,
+    description: 'Masa berlaku access token (detik)',
+  })
   expiresIn: number;
 
   @ApiProperty({ type: UserResponseDto })

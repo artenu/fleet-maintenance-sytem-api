@@ -7,4 +7,6 @@ export class UpdateUserDto extends PartialType(
 ) {}
 
 /** Admin sets a new password for a user (all of that user's sessions are revoked). */
-export class ResetPasswordDto extends PickType(CreateUserDto, ['password'] as const) {}
+export class ResetPasswordDto extends PickType(CreateUserDto, [
+  'password',
+] as const) {}

@@ -53,7 +53,12 @@ export class ChassisAssignmentResponseDto {
   @ApiProperty({ nullable: true, type: String })
   hookedByName: string | null;
 
-  @ApiProperty({ nullable: true, type: String, format: 'date-time', description: 'null = masih tergandeng' })
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'null = masih tergandeng',
+  })
   droppedAt: Date | null;
 
   @ApiProperty({ nullable: true, type: String })
@@ -64,14 +69,22 @@ export class ChassisAssignmentResponseDto {
 }
 
 export class CreateOdometerReadingDto {
-  @ApiProperty({ example: 146250, description: 'Odometer (KM), tidak boleh lebih kecil dari pembacaan sebelumnya' })
+  @ApiProperty({
+    example: 146250,
+    description:
+      'Odometer (KM), tidak boleh lebih kecil dari pembacaan sebelumnya',
+  })
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(10_000_000)
   readingKm: number;
 
-  @ApiPropertyOptional({ type: String, format: 'date-time', description: 'Default: sekarang' })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description: 'Default: sekarang',
+  })
   @IsOptional()
   @Type(() => Date)
   @IsDate()
