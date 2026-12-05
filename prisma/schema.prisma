@@ -494,6 +494,14 @@ model MonthlyAudit {
   rescheduleReason             String?   @map("reschedule_reason")
   rescheduledByUserId          String?   @map("rescheduled_by_user_id") @db.Uuid
   rescheduleCount              Int       @default(0) @map("reschedule_count")
+  /// Day the audit is planned to be done (set by Kepala Mekanik/Admin); any surveyor may do it
+  plannedDate                  DateTime? @map("planned_date") @db.Date
+  plannedByUserId              String?   @map("planned_by_user_id") @db.Uuid
+  plannedAt                    DateTime? @map("planned_at") @db.Timestamptz(3)
+  /// Distinct rig tires inspected for this audit (updated on each tire inspection)
+  tireInspectedCount           Int       @default(0) @map("tire_inspected_count")
+  /// Rig tire count at the last inspection; null until the first tire inspection
+  tireTargetCount              Int?      @map("tire_target_count")
   tireInspectionCompletedAt    DateTime? @map("tire_inspection_completed_at") @db.Timestamptz(3)
   vehicleInspectionCompletedAt DateTime? @map("vehicle_inspection_completed_at") @db.Timestamptz(3)
   completedAt                  DateTime? @map("completed_at") @db.Timestamptz(3)

@@ -11,8 +11,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
+import { VehicleInspectionStatus } from '../../../generated/prisma/enums.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
 import { trimString } from '../../../common/utils/transforms.js';
 
 export const AUDIT_STATUSES = [
@@ -110,6 +113,44 @@ export class ExtendAuditDto {
   reason: string;
 }
 
+export class PlanAuditDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2026-12-28',
+    description:
+      'Tanggal rencana audit (YYYY-MM-DD), antara hari ini dan batas audit. null = hapus jadwal',
+  })
+  @ValidateIf((dto: PlanAuditDto) => dto.plannedDate !== null)
+  @IsDateOnly()
+  plannedDate: string | null;
+}
+
+export class AuditTireProgressDto {
+  @ApiProperty({
+    description:
+      'Ban rig (kepala tanpa S1 + sasis yang ditarik) yang sudah dicek bulan ini',
+  })
+  inspectedCount: number;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Total ban rig saat inspeksi terakhir; null = belum ada ban yang dicek bulan ini',
+  })
+  totalCount: number | null;
+}
+
+export class AuditBapDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: 'BAP/2026/12/0001' }) inspectionNumber: string;
+  @ApiProperty({ enum: VehicleInspectionStatus })
+  status: VehicleInspectionStatus;
+  @ApiProperty({ description: 'Item checklist yang sudah diisi' })
+  filledItemCount: number;
+  @ApiProperty({ example: 62 }) totalItemCount: number;
+}
+
 export class AuditVehicleRefDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 'TRK-001' }) unitCode: string;
@@ -167,6 +208,22 @@ export class MonthlyAuditResponseDto {
   })
   vehicleInspectionId: string | null;
   @ApiProperty({ nullable: true, type: String }) surveyorName: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2026-12-28',
+    description: 'Tanggal rencana audit (diatur Kepala Mekanik/Admin)',
+  })
+  plannedDate: string | null;
+  @ApiProperty({ type: AuditTireProgressDto })
+  tireProgress: AuditTireProgressDto;
+  @ApiProperty({
+    type: AuditBapDto,
+    nullable: true,
+    description:
+      'BAP bulan ini: yang terakhir disubmit/disetujui, kalau belum ada draft terakhir; null = belum dimulai',
+  })
+  bap: AuditBapDto | null;
 }
 
 export class AuditSummaryDto {

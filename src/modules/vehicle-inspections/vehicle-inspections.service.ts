@@ -166,10 +166,17 @@ export class VehicleInspectionsService {
 
     const id = await this.prisma.$transaction(async (tx) => {
       const inspectionNumber = await this.nextNumber(tx, inspectedAt);
+      // Linked already as a draft so the audit page can show "BAP 48/62".
+      const audit = await this.audits.ensure(
+        vehicle.id,
+        this.audits.businessDateOf(inspectedAt),
+        tx,
+      );
       const created = await tx.vehicleInspection.create({
         data: {
           inspectionNumber,
           vehicleId: vehicle.id,
+          monthlyAuditId: audit.id,
           chassisId,
           inspectedAt,
           odometerKm: dto.odometerKm ?? null,
@@ -216,9 +223,17 @@ export class VehicleInspectionsService {
     }
     const items = dto.items ? this.validateItems(dto.items) : null;
     await this.prisma.$transaction(async (tx) => {
+      const audit = dto.inspectedAt
+        ? await this.audits.ensure(
+            current.vehicleId,
+            this.audits.businessDateOf(dto.inspectedAt),
+            tx,
+          )
+        : null;
       await tx.vehicleInspection.update({
         where: { id },
         data: {
+          ...(audit ? { monthlyAuditId: audit.id } : {}),
           chassisId: dto.chassisId,
           inspectedAt: dto.inspectedAt,
           odometerKm: dto.odometerKm,

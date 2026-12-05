@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
@@ -21,6 +22,7 @@ import {
 } from '../../common/utils/date.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { VehiclesService } from '../fleet/vehicles.service.js';
+import { BAP_CHECKLIST } from '../vehicle-inspections/bap-checklist.js';
 import {
   auditStatus,
   complianceTier,
@@ -37,33 +39,47 @@ import type {
   AuditHistoryQueryDto,
   AuditSummaryDto,
   ComplianceItemDto,
+  AuditBapDto,
   ExtendAuditDto,
   ListMonthlyAuditsQueryDto,
   MonthlyAuditResponseDto,
+  PlanAuditDto,
 } from './dto/monthly-audit.dto.js';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
+interface AuditBapRow {
+  id: string;
+  inspectionNumber: string;
+  status: VehicleInspectionStatus;
+  _count: { items: number };
+}
+
 type AuditRow = MonthlyAudit & {
   vehicle: Pick<Vehicle, 'id' | 'unitCode' | 'plateNumber'>;
   _count: { tireInspections: number };
-  vehicleInspections: Array<{ id: string }>;
+  vehicleInspections: AuditBapRow[];
 };
 
+/** Every BAP (draft included) of the audit, newest first; toResponse picks the one to show. */
 const AUDIT_INCLUDE = {
   vehicle: { select: { id: true, unitCode: true, plateNumber: true } },
   _count: { select: { tireInspections: true } },
   vehicleInspections: {
-    where: { deletedAt: null, status: { not: VehicleInspectionStatus.DRAFT } },
-    orderBy: { submittedAt: 'desc' as const },
-    take: 1,
-    select: { id: true },
+    where: { deletedAt: null },
+    orderBy: { createdAt: 'desc' as const },
+    select: {
+      id: true,
+      inspectionNumber: true,
+      status: true,
+      _count: { select: { items: true } },
+    },
   },
 } as const;
 
 /**
  * Monthly audit per truck per calendar month (MOM 21-11-2026 #1).
- * The tires module and the BAP module report their part through markTirePartComplete /
+ * The tires module and the BAP module report their part through recordTireProgress /
  * markVehiclePartComplete; the audit closes when both parts are done.
  */
 @Injectable()
@@ -123,8 +139,15 @@ export class MonthlyAuditsService {
     });
   }
 
-  async markTirePartComplete(
+  /**
+   * Tire part progress: `inspected` of the `total` rig tires have been checked this month.
+   * Completes the tire part once every rig tire is inspected. After completion the counts
+   * are frozen, so a later rig change cannot turn a finished step back into "9/18".
+   */
+  async recordTireProgress(
     auditId: string,
+    inspected: number,
+    total: number,
     actor: AuthUser,
     db: Db,
   ): Promise<void> {
@@ -134,10 +157,15 @@ export class MonthlyAuditsService {
     if (audit.tireInspectionCompletedAt) {
       return;
     }
+    const done = total > 0 && inspected >= total;
     await this.closeIfDone(
       db,
       audit,
-      { tireInspectionCompletedAt: new Date() },
+      {
+        tireInspectedCount: inspected,
+        tireTargetCount: total,
+        ...(done ? { tireInspectionCompletedAt: new Date() } : {}),
+      },
       actor,
     );
   }
@@ -367,7 +395,6 @@ export class MonthlyAuditsService {
           rescheduledByUserId: actor.id,
           rescheduleCount: { increment: 1 },
         },
-        include: AUDIT_INCLUDE,
       });
     });
     await this.auditLogs.record({
@@ -382,17 +409,104 @@ export class MonthlyAuditsService {
       },
       ipAddress: ip,
     });
-    return this.toResponse(updated, today);
+    return this.findOne(id);
+  }
+
+  /**
+   * Sets (or clears with null) the day the audit is planned. Not assigned to a person:
+   * any surveyor may do the audit; the date drives "Jadwal hari ini" and the calendar dots.
+   */
+  async plan(
+    id: string,
+    dto: PlanAuditDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<MonthlyAuditResponseDto> {
+    const today = this.today();
+    await this.prisma.$transaction(async (tx) => {
+      const audit = await tx.monthlyAudit.findUnique({ where: { id } });
+      if (!audit) {
+        throw new NotFoundException('Audit bulanan tidak ditemukan');
+      }
+      if (audit.completedAt) {
+        throw new ConflictException('Audit bulan ini sudah selesai');
+      }
+      if (dto.plannedDate) {
+        this.assertPlannable(
+          dto.plannedDate,
+          effectiveDue(this.datesOf(audit)),
+          today,
+        );
+      }
+      return tx.monthlyAudit.update({
+        where: { id },
+        data: dto.plannedDate
+          ? {
+              plannedDate: parseDateOnly(dto.plannedDate),
+              plannedByUserId: actor.id,
+              plannedAt: new Date(),
+            }
+          : { plannedDate: null, plannedByUserId: null, plannedAt: null },
+      });
+    });
+    await this.auditLogs.record({
+      action: 'monthly_audit.plan',
+      actor,
+      targetType: 'monthly_audit',
+      targetId: id,
+      metadata: { plannedDate: dto.plannedDate ?? null },
+      ipAddress: ip,
+    });
+    return this.findOne(id);
   }
 
   // ---------------------------------------------------------------- internals
+
+  private assertPlannable(date: string, due: string, today: string): void {
+    const fail = (message: string): never => {
+      throw new UnprocessableEntityException({
+        message: 'Validasi gagal',
+        errors: [{ field: 'plannedDate', message }],
+      });
+    };
+    if (today > due) {
+      fail('Batas audit sudah lewat, beri dispensasi dulu');
+    }
+    if (date < today) {
+      fail('Tanggal rencana tidak boleh sebelum hari ini');
+    }
+    if (date > due) {
+      fail(`Tanggal rencana tidak boleh melewati batas audit ${due}`);
+    }
+  }
+
+  /** Latest submitted/approved BAP, else the latest draft; null when none started. */
+  private bapOf(row: AuditRow): AuditBapDto | null {
+    const bap =
+      row.vehicleInspections.find(
+        (v) => v.status !== VehicleInspectionStatus.DRAFT,
+      ) ?? row.vehicleInspections[0];
+    if (!bap) {
+      return null;
+    }
+    return {
+      id: bap.id,
+      inspectionNumber: bap.inspectionNumber,
+      status: bap.status,
+      filledItemCount: bap._count.items,
+      totalItemCount: BAP_CHECKLIST.length,
+    };
+  }
 
   private async closeIfDone(
     db: Db,
     audit: MonthlyAudit,
     data: Pick<
       Prisma.MonthlyAuditUpdateInput,
-      'tireInspectionCompletedAt' | 'vehicleInspectionCompletedAt'
+      | 'tireInspectionCompletedAt'
+      | 'vehicleInspectionCompletedAt'
+      | 'tireInspectedCount'
+      | 'tireTargetCount'
     >,
     actor: AuthUser,
   ): Promise<void> {
@@ -430,6 +544,7 @@ export class MonthlyAuditsService {
   private toResponse(row: AuditRow, today: string): MonthlyAuditResponseDto {
     const dates = this.datesOf(row);
     const { daysDelay, isOnTime } = timeliness(dates, today);
+    const bap = this.bapOf(row);
     const label = new Intl.DateTimeFormat('id-ID', {
       month: 'long',
       year: 'numeric',
@@ -453,8 +568,15 @@ export class MonthlyAuditsService {
       vehicleInspectionCompletedAt: row.vehicleInspectionCompletedAt,
       completedAt: row.completedAt,
       tireInspectionCount: row._count.tireInspections,
-      vehicleInspectionId: row.vehicleInspections[0]?.id ?? null,
+      vehicleInspectionId:
+        bap && bap.status !== VehicleInspectionStatus.DRAFT ? bap.id : null,
       surveyorName: row.surveyorName,
+      plannedDate: formatDateOnly(row.plannedDate),
+      tireProgress: {
+        inspectedCount: row.tireInspectedCount,
+        totalCount: row.tireTargetCount,
+      },
+      bap,
     };
   }
 }

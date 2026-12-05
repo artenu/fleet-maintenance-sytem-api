@@ -61,7 +61,21 @@ interface Audit {
   completedAt: string | null;
   tireInspectionCount: number;
   vehicleInspectionId: string | null;
+  plannedDate: string | null;
+  effectiveDueDate: string;
+  tireProgress: { inspectedCount: number; totalCount: number | null };
+  bap: {
+    id: string;
+    status: string;
+    filledItemCount: number;
+    totalItemCount: number;
+  } | null;
 }
+
+const addDays = (date: string, days: number): string =>
+  new Date(parseDateOnly(date).getTime() + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 
 describe('Monthly audits & BAP (e2e)', () => {
   let ctx: TestApp;
@@ -159,6 +173,12 @@ describe('Monthly audits & BAP (e2e)', () => {
   });
 
   it("creates this month's audit for every active truck, due at the end of the month", async () => {
+    const untouched = await auditOf(truckB);
+    expect(untouched).toMatchObject({
+      plannedDate: null,
+      tireProgress: { inspectedCount: 0, totalCount: null },
+      bap: null,
+    });
     const res = await http
       .get('/api/v1/monthly-audits')
       .set(as('surveyor'))
@@ -176,10 +196,15 @@ describe('Monthly audits & BAP (e2e)', () => {
     let audit = await auditOf(truckA);
     expect(audit.tireInspectionCount).toBe(5);
     expect(audit.tireInspectionCompletedAt).toBeNull();
+    expect(audit.tireProgress).toEqual({ inspectedCount: 5, totalCount: 6 });
+
+    await inspect(tiresOfA[0]); // re-inspecting a tire does not count twice
+    expect((await auditOf(truckA)).tireProgress.inspectedCount).toBe(5);
 
     await inspect(tiresOfA[5]);
     audit = await auditOf(truckA);
     expect(audit.tireInspectionCompletedAt).not.toBeNull();
+    expect(audit.tireProgress).toEqual({ inspectedCount: 6, totalCount: 6 });
     expect(audit.completedAt).toBeNull(); // BAP still missing
     expect(audit.status).not.toBe('COMPLETED');
   });
@@ -204,7 +229,9 @@ describe('Monthly audits & BAP (e2e)', () => {
     const head = await mountNew('C-H1', truckC, 'H1');
     const trailer = await mountNew('C-C1', truckC, 'C1');
     await inspect(head);
-    expect((await auditOf(truckC)).tireInspectionCompletedAt).toBeNull();
+    const halfway = await auditOf(truckC);
+    expect(halfway.tireInspectionCompletedAt).toBeNull();
+    expect(halfway.tireProgress).toEqual({ inspectedCount: 1, totalCount: 2 });
     await inspect(trailer);
     expect((await auditOf(truckC)).tireInspectionCompletedAt).not.toBeNull();
   });
@@ -264,6 +291,15 @@ describe('Monthly audits & BAP (e2e)', () => {
       expect(draft.body.data.inspectionNumber).toBe(
         `BAP/${today.slice(0, 4)}/${today.slice(5, 7)}/0001`,
       );
+      const inProgress = await auditOf(truckA);
+      expect(inProgress.bap).toEqual({
+        id: bapId,
+        inspectionNumber: draft.body.data.inspectionNumber,
+        status: 'DRAFT',
+        filledItemCount: 10,
+        totalItemCount: 62,
+      });
+      expect(inProgress.vehicleInspectionId).toBeNull(); // only submitted BAPs
 
       const incomplete = await http
         .post(`/api/v1/vehicle-inspections/${bapId}/submit`)
@@ -304,6 +340,7 @@ describe('Monthly audits & BAP (e2e)', () => {
       expect(audit).toMatchObject({
         status: 'COMPLETED',
         vehicleInspectionId: bapId,
+        bap: { id: bapId, status: 'SUBMITTED', filledItemCount: 62 },
       });
       expect(audit.completedAt).not.toBeNull();
     });
@@ -353,6 +390,45 @@ describe('Monthly audits & BAP (e2e)', () => {
         damagedComponentsCount: 1,
       });
       expect(res.body.data.inspectionNumber).toMatch(/\/0002$/);
+    });
+  });
+
+  describe('plan date', () => {
+    it('Kepala Mekanik/Admin set a plan date between today and the deadline; surveyors cannot', async () => {
+      const auditC = await auditOf(truckC);
+      const plan = (role: keyof typeof USERS, plannedDate: unknown) =>
+        http
+          .post(`/api/v1/monthly-audits/${auditC.id}/plan`)
+          .set(as(role))
+          .send({ plannedDate });
+
+      await plan('surveyor', today).expect(403);
+      const planned = await plan('poolHead', today).expect(200);
+      expect(planned.body.data.plannedDate).toBe(today);
+      expect((await auditOf(truckC)).plannedDate).toBe(today);
+
+      const past = await plan('admin', addDays(today, -1)).expect(422);
+      expect(past.body.errors[0].field).toBe('plannedDate');
+      await plan('admin', addDays(auditC.effectiveDueDate, 1)).expect(422);
+      await plan('admin', '2026-02-30').expect(422);
+      await http
+        .post(`/api/v1/monthly-audits/${auditC.id}/plan`)
+        .set(as('admin'))
+        .send({})
+        .expect(422);
+
+      const cleared = await plan('admin', null).expect(200);
+      expect(cleared.body.data.plannedDate).toBeNull();
+    });
+
+    it('a completed audit cannot be planned (409)', async () => {
+      const auditA = await auditOf(truckA);
+      expect(auditA.status).toBe('COMPLETED');
+      await http
+        .post(`/api/v1/monthly-audits/${auditA.id}/plan`)
+        .set(as('admin'))
+        .send({ plannedDate: today })
+        .expect(409);
     });
   });
 

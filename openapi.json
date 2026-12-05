@@ -2713,6 +2713,52 @@
         ]
       }
     },
+    "/api/v1/monthly-audits/{id}/plan": {
+      "post": {
+        "operationId": "MonthlyAuditsController_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanAuditDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyAuditResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Atur tanggal rencana audit (hari ini s/d batas audit); plannedDate null = hapus jadwal",
+        "tags": [
+          "Monthly Audits"
+        ]
+      }
+    },
     "/api/v1/monthly-audits/{id}/extend": {
       "post": {
         "operationId": "MonthlyAuditsController_extend",
@@ -5616,6 +5662,60 @@
           "completedThisMonth"
         ]
       },
+      "AuditTireProgressDto": {
+        "type": "object",
+        "properties": {
+          "inspectedCount": {
+            "type": "number",
+            "description": "Ban rig (kepala tanpa S1 + sasis yang ditarik) yang sudah dicek bulan ini"
+          },
+          "totalCount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total ban rig saat inspeksi terakhir; null = belum ada ban yang dicek bulan ini"
+          }
+        },
+        "required": [
+          "inspectedCount",
+          "totalCount"
+        ]
+      },
+      "AuditBapDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inspectionNumber": {
+            "type": "string",
+            "example": "BAP/2026/12/0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "APPROVED"
+            ]
+          },
+          "filledItemCount": {
+            "type": "number",
+            "description": "Item checklist yang sudah diisi"
+          },
+          "totalItemCount": {
+            "type": "number",
+            "example": 62
+          }
+        },
+        "required": [
+          "id",
+          "inspectionNumber",
+          "status",
+          "filledItemCount",
+          "totalItemCount"
+        ]
+      },
       "MonthlyAuditResponseDto": {
         "type": "object",
         "properties": {
@@ -5708,6 +5808,25 @@
           "surveyorName": {
             "type": "string",
             "nullable": true
+          },
+          "plannedDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-28",
+            "description": "Tanggal rencana audit (diatur Kepala Mekanik/Admin)"
+          },
+          "tireProgress": {
+            "$ref": "#/components/schemas/AuditTireProgressDto"
+          },
+          "bap": {
+            "nullable": true,
+            "description": "BAP bulan ini: yang terakhir disubmit/disetujui, kalau belum ada draft terakhir; null = belum dimulai",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditBapDto"
+              }
+            ]
           }
         },
         "required": [
@@ -5729,7 +5848,10 @@
           "completedAt",
           "tireInspectionCount",
           "vehicleInspectionId",
-          "surveyorName"
+          "surveyorName",
+          "plannedDate",
+          "tireProgress",
+          "bap"
         ]
       },
       "PeriodQueryDto": {
@@ -5741,6 +5863,20 @@
             "description": "YYYY-MM. Default: bulan ini"
           }
         }
+      },
+      "PlanAuditDto": {
+        "type": "object",
+        "properties": {
+          "plannedDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-28",
+            "description": "Tanggal rencana audit (YYYY-MM-DD), antara hari ini dan batas audit. null = hapus jadwal"
+          }
+        },
+        "required": [
+          "plannedDate"
+        ]
       },
       "ExtendAuditDto": {
         "type": "object",

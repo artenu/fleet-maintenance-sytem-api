@@ -236,9 +236,13 @@ export class TireInspectionsService {
           distinct: ['tireId'],
           select: { tireId: true },
         });
-        if (rigTires.length > 0 && inspected.length === rigTires.length) {
-          await this.audits.markTirePartComplete(audit.id, actor, tx);
-        }
+        await this.audits.recordTireProgress(
+          audit.id,
+          inspected.length,
+          rigTires.length,
+          actor,
+          tx,
+        );
       }
       return inspection.id;
     });

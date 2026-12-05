@@ -32,11 +32,11 @@ import {
   ListMonthlyAuditsQueryDto,
   MonthlyAuditResponseDto,
   PeriodQueryDto,
+  PlanAuditDto,
 } from './dto/monthly-audit.dto.js';
 import { MonthlyAuditsService } from './monthly-audits.service.js';
 
-/** Kepala Pool grants dispensations (Golden Rule #6). */
-/** Deadline extensions (dispensasi) & schedule generation: Kepala Mekanik. */
+/** Deadline extensions (dispensasi), plan dates & schedule generation: Kepala Mekanik. */
 const AUDIT_MANAGER_ROLES = [UserRole.ADMIN, UserRole.HEAD_MECHANIC];
 
 @ApiTags('Monthly Audits')
@@ -116,6 +116,24 @@ export class MonthlyAuditsController {
         dto.period ? `${dto.period}-01` : undefined,
       ),
     };
+  }
+
+  @Post(':id/plan')
+  @HttpCode(HttpStatus.OK)
+  @Roles(...AUDIT_MANAGER_ROLES)
+  @ResponseMessage('Jadwal audit berhasil diatur')
+  @ApiOperation({
+    summary:
+      'Atur tanggal rencana audit (hari ini s/d batas audit); plannedDate null = hapus jadwal',
+  })
+  @ApiOkResponse({ type: MonthlyAuditResponseDto })
+  plan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PlanAuditDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<MonthlyAuditResponseDto> {
+    return this.audits.plan(id, dto, actor, req.ip ?? null);
   }
 
   @Post(':id/extend')
