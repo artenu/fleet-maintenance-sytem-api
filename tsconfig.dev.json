@@ -1,0 +1,10 @@
+{
+  // `npm run start:dev` compiles here, so `npm run build` (which wipes ./dist)
+  // can run at the same time without crashing the dev server.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./.dev-dist",
+    "tsBuildInfoFile": "./.dev-dist/tsconfig.dev.tsbuildinfo",
+    "declaration": false
+  }
+}

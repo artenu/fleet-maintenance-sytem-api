@@ -1,6 +1,17 @@
-import { formatDateOnly, isDateOnlyString, parseDateOnly, todayInTimeZone } from './date.js';
+import {
+  formatDateOnly,
+  isDateOnlyString,
+  parseDateOnly,
+  startOfDayInTimeZone,
+  todayInTimeZone,
+} from './date.js';
 
 describe('date utils', () => {
+  it('starts a business day at local midnight', () => {
+    const start = startOfDayInTimeZone('2026-12-15', 'Asia/Jakarta');
+    expect(start.toISOString()).toBe('2026-12-14T17:00:00.000Z');
+  });
+
   it('accepts only real YYYY-MM-DD dates', () => {
     expect(isDateOnlyString('2026-11-30')).toBe(true);
     expect(isDateOnlyString('2028-02-29')).toBe(true);

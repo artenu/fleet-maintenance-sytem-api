@@ -12,7 +12,13 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
@@ -34,7 +40,11 @@ import {
   UpdateVehicleDto,
   VehicleResponseDto,
 } from './dto/vehicle.dto.js';
-import { COUPLING_ROLES, MASTER_DATA_ROLES, ODOMETER_ROLES } from './fleet.roles.js';
+import {
+  COUPLING_ROLES,
+  MASTER_DATA_ROLES,
+  ODOMETER_ROLES,
+} from './fleet.roles.js';
 import { OdometerService } from './odometer.service.js';
 import { VehiclesService } from './vehicles.service.js';
 
@@ -46,7 +56,11 @@ export class VehiclesController {
   private readonly coupling: CouplingService;
   private readonly odometer: OdometerService;
 
-  constructor(vehicles: VehiclesService, coupling: CouplingService, odometer: OdometerService) {
+  constructor(
+    vehicles: VehiclesService,
+    coupling: CouplingService,
+    odometer: OdometerService,
+  ) {
     this.vehicles = vehicles;
     this.coupling = coupling;
     this.odometer = odometer;
@@ -54,14 +68,20 @@ export class VehiclesController {
 
   @Get()
   @ResponseMessage('Data truk berhasil diambil')
-  @ApiOperation({ summary: 'Daftar truk (filter status, COUPLED/BOBTAIL, pencarian)' })
-  list(@Query() query: ListVehiclesQueryDto): Promise<Paginated<VehicleResponseDto>> {
+  @ApiOperation({
+    summary: 'Daftar truk (filter status, COUPLED/BOBTAIL, pencarian)',
+  })
+  list(
+    @Query() query: ListVehiclesQueryDto,
+  ): Promise<Paginated<VehicleResponseDto>> {
     return this.vehicles.list(query);
   }
 
   @Get(':id')
   @ResponseMessage('Data truk berhasil diambil')
-  @ApiOperation({ summary: 'Detail truk + sasis yang digandeng + odometer terakhir' })
+  @ApiOperation({
+    summary: 'Detail truk + sasis yang digandeng + odometer terakhir',
+  })
   @ApiOkResponse({ type: VehicleResponseDto })
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<VehicleResponseDto> {
     return this.vehicles.findOne(id);
@@ -97,7 +117,10 @@ export class VehiclesController {
   @Delete(':id')
   @Roles(...MASTER_DATA_ROLES)
   @ResponseMessage('Truk berhasil dihapus')
-  @ApiOperation({ summary: 'Hapus truk (soft delete; ditolak jika masih menggandeng sasis atau ada ban terpasang)' })
+  @ApiOperation({
+    summary:
+      'Hapus truk (soft delete; ditolak jika masih menggandeng sasis atau ada ban terpasang)',
+  })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthUser,
@@ -121,7 +144,13 @@ export class VehiclesController {
     @CurrentUser() actor: AuthUser,
     @Req() request: Request,
   ): Promise<VehicleResponseDto> {
-    return this.coupling.hook(id, dto.chassisId, dto.notes, actor, request.ip ?? null);
+    return this.coupling.hook(
+      id,
+      dto.chassisId,
+      dto.notes,
+      actor,
+      request.ip ?? null,
+    );
   }
 
   @Post(':id/drop')
@@ -168,7 +197,8 @@ export class VehiclesController {
   @ResponseMessage('Odometer berhasil dicatat')
   @ApiOperation({
     summary: 'Catat odometer manual',
-    description: 'Dipakai jika data Hino Connect belum tersedia. Nilai tidak boleh mundur dari pembacaan sebelumnya (409).',
+    description:
+      'Dipakai jika data Hino Connect belum tersedia. Nilai tidak boleh mundur dari pembacaan sebelumnya (409).',
   })
   @ApiCreatedResponse({ type: OdometerReadingResponseDto })
   async createOdometerReading(
@@ -178,6 +208,12 @@ export class VehiclesController {
     @Req() request: Request,
   ): Promise<OdometerReadingResponseDto> {
     await this.vehicles.getOrThrow(id);
-    return this.odometer.createManual(id, dto.readingKm, dto.readAt, actor, request.ip ?? null);
+    return this.odometer.createManual(
+      id,
+      dto.readingKm,
+      dto.readAt,
+      actor,
+      request.ip ?? null,
+    );
   }
 }

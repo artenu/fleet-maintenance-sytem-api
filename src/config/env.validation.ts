@@ -67,6 +67,13 @@ export class EnvironmentVariables {
   @Max(100)
   @Type(() => Number)
   MAX_UPLOAD_MB: number = 25;
+
+  /** Number of reverse proxies in front of the app (0 = none). Needed to read the real client IP. */
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  @Type(() => Number)
+  TRUST_PROXY_HOPS: number = 0;
 }
 
 export function validateEnv(
@@ -78,7 +85,10 @@ export function validateEnv(
   const errors = validateSync(validated, { skipMissingProperties: false });
   if (errors.length > 0) {
     const details = errors
-      .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
+      .map(
+        (e) =>
+          `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+      )
       .join('; ');
     throw new Error(`Invalid environment configuration — ${details}`);
   }

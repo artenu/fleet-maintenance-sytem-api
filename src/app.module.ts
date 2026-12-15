@@ -4,9 +4,18 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.validation.js';
+import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { FleetModule } from './modules/fleet/fleet.module.js';
+import { TiresModule } from './modules/tires/tires.module.js';
+import { MonthlyAuditsModule } from './modules/monthly-audits/monthly-audits.module.js';
+import { VehicleInspectionsModule } from './modules/vehicle-inspections/vehicle-inspections.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { ServicePlansModule } from './modules/service-plans/service-plans.module.js';
+import { PurchasingModule } from './modules/purchasing/purchasing.module.js';
+import { WorkOrdersModule } from './modules/work-orders/work-orders.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -37,13 +46,23 @@ const isProduction = env === 'production';
       },
     }),
     // default rate limit; sensitive endpoints (login) set stricter limits
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    // Per IP, and one office shares one public IP, so this must fit the whole team.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     PrismaModule,
     AuditLogsModule,
+    AttachmentsModule,
     HealthModule,
     UsersModule,
     AuthModule,
     FleetModule,
+    TiresModule,
+    MonthlyAuditsModule,
+    VehicleInspectionsModule,
+    ServicePlansModule,
+    PurchasingModule,
+    InventoryModule,
+    WorkOrdersModule,
+    DashboardModule,
   ],
   providers: [
     // Registered with useExisting so tests can override it (overrideProvider(ThrottlerGuard)).

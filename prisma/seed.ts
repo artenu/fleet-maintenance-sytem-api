@@ -1,6 +1,6 @@
 /**
  * Idempotent seed (safe to run repeatedly — Artenu v2.3 §12.1).
- * Production-safe: only reference data (tire brands) + one initial admin from env.
+ * Production-safe: only reference data (tire brands, spareparts, service plans) + one initial admin from env.
  *   npm run db:seed
  */
 import 'dotenv/config';
@@ -8,6 +8,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import argon2 from 'argon2';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { BrandTier, UserRole, UserStatus } from '../src/generated/prisma/enums.js';
+import { registerExistingTireTypes } from '../src/modules/inventory/tire-items.js';
+import { seedInventory } from './inventory-seed.js';
 
 const TIRE_BRANDS: Array<{
   name: string;
@@ -81,6 +83,9 @@ async function main(): Promise<void> {
   });
   try {
     await seedTireBrands(prisma);
+    await seedInventory(prisma);
+    const tireTypes = await registerExistingTireTypes(prisma);
+    console.log(`✔ ${tireTypes} jenis ban baru didaftarkan dari data ban`);
     await seedInitialAdmin(prisma);
   } finally {
     await prisma.$disconnect();

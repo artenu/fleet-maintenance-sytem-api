@@ -21,12 +21,32 @@ export class UserResponseDto {
   @ApiProperty({ enum: UserStatus, enumName: 'UserStatus' })
   status: UserStatus;
 
-  @ApiProperty({ nullable: true, example: 'Pool Cakung - Jakarta Timur', type: String })
+  @ApiProperty({
+    nullable: true,
+    example: 'Pool Cakung - Jakarta Timur',
+    type: String,
+  })
   poolLocation: string | null;
 
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   lastLoginAt: Date | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Aktivitas terakhir di log',
+  })
+  lastActivityAt: Date | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;
+}
+
+export class DivisionHeadDto {
+  @ApiProperty({ enum: UserRole, enumName: 'UserRole' })
+  role: UserRole;
+
+  @ApiProperty({ example: 'Heny' })
+  name: string;
 }

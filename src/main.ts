@@ -15,7 +15,8 @@ async function bootstrap(): Promise<void> {
 
   SwaggerModule.setup('api/docs', app, buildOpenApiDocument(app));
 
-  const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  const config =
+    app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
   await app.listen(config.get('PORT', { infer: true }));
 }
 

@@ -43,7 +43,9 @@ export class TokenService {
   ) {
     this.jwt = jwt;
     this.prisma = prisma;
-    this.accessTtlSeconds = config.get('JWT_ACCESS_TTL_SECONDS', { infer: true });
+    this.accessTtlSeconds = config.get('JWT_ACCESS_TTL_SECONDS', {
+      infer: true,
+    });
     this.refreshTtlDays = config.get('JWT_REFRESH_TTL_DAYS', { infer: true });
   }
 
@@ -80,10 +82,15 @@ export class TokenService {
     return this.insertRefreshToken(this.prisma, userId, randomUUID(), meta);
   }
 
-  async rotateRefreshToken(rawToken: string, meta: RequestMeta): Promise<RotationResult> {
+  async rotateRefreshToken(
+    rawToken: string,
+    meta: RequestMeta,
+  ): Promise<RotationResult> {
     const tokenHash = this.hashToken(rawToken);
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.refreshToken.findUnique({ where: { tokenHash } });
+      const current = await tx.refreshToken.findUnique({
+        where: { tokenHash },
+      });
       if (!current) {
         return { status: 'invalid' };
       }

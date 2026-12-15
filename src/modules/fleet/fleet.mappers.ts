@@ -21,7 +21,10 @@ import type { VehicleResponseDto } from './dto/vehicle.dto.js';
 /** Prisma include used for every vehicle response. */
 export const VEHICLE_INCLUDE = {
   currentChassis: true,
-  odometerReadings: { orderBy: [{ readAt: 'desc' as const }, { createdAt: 'desc' as const }], take: 1 },
+  odometerReadings: {
+    orderBy: [{ readAt: 'desc' as const }, { createdAt: 'desc' as const }],
+    take: 1,
+  },
 };
 
 /** Prisma include used for every chassis response. */
@@ -52,7 +55,11 @@ export function toChassisSummary(chassis: Chassis): ChassisSummaryDto {
 }
 
 export function toHeadSummary(vehicle: Vehicle): HeadSummaryDto {
-  return { id: vehicle.id, unitCode: vehicle.unitCode, plateNumber: vehicle.plateNumber };
+  return {
+    id: vehicle.id,
+    unitCode: vehicle.unitCode,
+    plateNumber: vehicle.plateNumber,
+  };
 }
 
 export function couplingStatusOf(
@@ -62,10 +69,14 @@ export function couplingStatusOf(
   if (head) {
     return 'ATTACHED';
   }
-  return chassis.operationalStatus === VehicleStatus.MAINTENANCE ? 'UNDER_REPAIR' : 'STANDALONE_POOL';
+  return chassis.operationalStatus === VehicleStatus.MAINTENANCE
+    ? 'UNDER_REPAIR'
+    : 'STANDALONE_POOL';
 }
 
-export function toVehicleResponse(vehicle: VehicleWithRelations): VehicleResponseDto {
+export function toVehicleResponse(
+  vehicle: VehicleWithRelations,
+): VehicleResponseDto {
   const latest = vehicle.odometerReadings[0];
   return {
     id: vehicle.id,
@@ -78,16 +89,24 @@ export function toVehicleResponse(vehicle: VehicleWithRelations): VehicleRespons
     defaultDriverName: vehicle.defaultDriverName,
     operationalStatus: vehicle.operationalStatus,
     externalRef: vehicle.externalRef,
-    currentChassis: vehicle.currentChassis ? toChassisSummary(vehicle.currentChassis) : null,
+    currentChassis: vehicle.currentChassis
+      ? toChassisSummary(vehicle.currentChassis)
+      : null,
     latestOdometer: latest
-      ? { readingKm: latest.readingKm, readAt: latest.readAt, source: latest.source }
+      ? {
+          readingKm: latest.readingKm,
+          readAt: latest.readAt,
+          source: latest.source,
+        }
       : null,
     createdAt: vehicle.createdAt,
     updatedAt: vehicle.updatedAt,
   };
 }
 
-export function toChassisResponse(chassis: ChassisWithRelations): ChassisResponseDto {
+export function toChassisResponse(
+  chassis: ChassisWithRelations,
+): ChassisResponseDto {
   const head = chassis.currentHeads[0] ?? null;
   const summary = toChassisSummary(chassis);
   return {
@@ -122,7 +141,9 @@ export function toAssignmentResponse(
   };
 }
 
-export function toOdometerResponse(reading: OdometerReading): OdometerReadingResponseDto {
+export function toOdometerResponse(
+  reading: OdometerReading,
+): OdometerReadingResponseDto {
   return {
     id: reading.id,
     readingKm: reading.readingKm,

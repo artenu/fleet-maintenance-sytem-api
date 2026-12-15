@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -24,7 +25,7 @@ import { UserRole } from '../../generated/prisma/enums.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { ListUsersQueryDto } from './dto/list-users-query.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
-import { UserResponseDto } from './dto/user-response.dto.js';
+import { DivisionHeadDto, UserResponseDto } from './dto/user-response.dto.js';
 import { UsersService } from './users.service.js';
 
 /** User management — Admin only. Status & password actions live in AuthModule. */
@@ -41,9 +42,21 @@ export class UsersController {
 
   @Get()
   @ResponseMessage('Data pengguna berhasil diambil')
-  @ApiOperation({ summary: 'Daftar pengguna (paginasi, filter role/status, pencarian)' })
+  @ApiOperation({
+    summary: 'Daftar pengguna (paginasi, filter role/status, pencarian)',
+  })
   list(@Query() query: ListUsersQueryDto): Promise<Paginated<UserResponseDto>> {
     return this.users.list(query);
+  }
+
+  // declared before :id so "division-heads" is not read as an id
+  @Get('division-heads')
+  @Roles(...Object.values(UserRole))
+  @ResponseMessage('Kepala divisi berhasil diambil')
+  @ApiOperation({ summary: 'Kepala aktif per divisi (semua pengguna)' })
+  @ApiOkResponse({ type: [DivisionHeadDto] })
+  divisionHeads(): Promise<DivisionHeadDto[]> {
+    return this.users.activeHeads();
   }
 
   @Get(':id')
@@ -66,7 +79,9 @@ export class UsersController {
 
   @Patch(':id')
   @ResponseMessage('Data pengguna berhasil diperbarui')
-  @ApiOperation({ summary: 'Ubah nama, role, NIK, atau lokasi pool' })
+  @ApiOperation({
+    summary: 'Ubah nama, email login, role, NIK, atau lokasi pool',
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
