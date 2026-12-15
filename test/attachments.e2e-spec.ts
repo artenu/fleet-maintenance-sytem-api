@@ -24,7 +24,7 @@ const USERS = {
   surveyor: {
     email: 'surveyor@files.test',
     password: 'Surveyor-Password-123',
-    role: UserRole.SURVEYOR,
+    role: UserRole.MECHANIC,
   },
   mechanic: {
     email: 'mekanik@files.test',

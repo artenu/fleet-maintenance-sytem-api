@@ -11,7 +11,7 @@ import type {
   TireBrandResponseDto,
   UpdateTireBrandDto,
 } from './dto/tire-brand.dto.js';
-import { canSeePrices } from './tire-access.js';
+import { canSeePrices, canWritePrices } from './tire-access.js';
 import { toBrandResponse } from './tires.mappers.js';
 
 @Injectable()
@@ -92,7 +92,7 @@ export class TireBrandsService {
     price: string | undefined,
     actor: AuthUser,
   ): void {
-    if (price !== undefined && !canSeePrices(actor)) {
+    if (price !== undefined && !canWritePrices(actor)) {
       throw new ForbiddenException(
         'Hanya Admin/Finance yang boleh mengisi harga',
       );

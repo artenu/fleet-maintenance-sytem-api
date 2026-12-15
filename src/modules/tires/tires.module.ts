@@ -40,6 +40,7 @@ import { WheelLayoutService } from './wheel-layout.service.js';
   ],
   exports: [
     TiresService,
+    TireOperationsService,
     TireEngineService,
     TireInspectionsService,
     WheelLayoutService,

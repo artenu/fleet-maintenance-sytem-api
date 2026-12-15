@@ -23,6 +23,7 @@ import type {
   CompleteRetreadDto,
   DisposeTireDto,
   MarkAfkirDto,
+  RequestTireSaleDto,
   MechanicOverrideDto,
   MountTireDto,
   MoveTireDto,
@@ -39,13 +40,15 @@ import {
   placementViolations,
   placementWarnings,
   retreadBlockReason,
+  retreadSendBlockReason,
   TIRE_THRESHOLDS,
   totalPunctures,
 } from './rules/tire-rules.js';
-import { canSeePrices } from './tire-access.js';
+import { canWritePrices, TIRE_AFKIR_ROLES } from './tire-access.js';
 import { TireEngineService, type ResolvedSlot } from './tire-engine.service.js';
 import { TIRE_INCLUDE, type TireRecord } from './tires.mappers.js';
 import { TiresService } from './tires.service.js';
+import { OPEN_ORDER } from '../purchasing/rules/purchase-rules.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -320,47 +323,209 @@ export class TireOperationsService {
     actor: AuthUser,
     ip: string | null,
   ): Promise<TireActionResultDto> {
-    if (dto.cost !== undefined && !canSeePrices(actor)) {
+    if (dto.cost !== undefined && !canWritePrices(actor)) {
       throw new ForbiddenException(
         'Hanya Admin/Finance yang boleh mengisi biaya vulkanisir',
       );
     }
     await this.prisma.$transaction(async (tx) => {
-      const tire = await this.tires.getOrThrow(id, tx);
-      if (tire.locationType !== TireLocationType.RETREAD) {
-        throw new ConflictException(
-          `Ban ${tire.serialNumber} tidak sedang di vulkanisir`,
-        );
-      }
-      const next = nextRetreadStatus(tire.retreadStatus);
-      if (!next) {
-        throw new ConflictException(
-          `Ban ${tire.serialNumber} sudah ${tire.retreadStatus}: tidak bisa divulkanisir lagi`,
-        );
-      }
-      const data = {
-        locationType: TireLocationType.WAREHOUSE,
-        retreadStatus: next,
-        // new tread: condition must be re-checked by a surveyor
-        lastPhysicalPercent: null,
-        lastTreadDepthMm: null,
-      };
-      await this.guardedUpdate(tx, tire, {
-        ...data,
-        expiryDate: this.engine.expiryDateFor({ ...tire, ...data }),
+      const onOrder = await tx.purchaseOrderItemTire.findFirst({
+        where: {
+          tireId: id,
+          returnedAt: null,
+          purchaseOrderItem: {
+            purchaseOrder: { deletedAt: null, status: { in: OPEN_ORDER } },
+          },
+        },
+        select: {
+          purchaseOrderItem: {
+            select: { purchaseOrder: { select: { poNumber: true } } },
+          },
+        },
       });
-      await this.engine.recordEvent(tx, actor, {
-        tireId: tire.id,
-        eventType: TireEventType.RETREADED,
-        fromLocationType: TireLocationType.RETREAD,
-        toLocationType: TireLocationType.WAREHOUSE,
-        retreadStatusBefore: tire.retreadStatus,
-        retreadStatusAfter: next,
-        amount: dto.cost,
+      if (onOrder) {
+        throw new ConflictException(
+          `Ban ini ada di ${onOrder.purchaseOrderItem.purchaseOrder.poNumber}: catat kembalinya lewat "Terima barang" PO tersebut`,
+        );
+      }
+      await this.applyRetread(tx, id, actor, {
+        cost: dto.cost ?? null,
         notes: dto.notes ?? null,
       });
     });
     return this.finish(id, 'tire.retread_complete', actor, ip, []);
+  }
+
+  /**
+   * A tire back from the retreader: next R status, into the warehouse, condition
+   * to be re-inspected. Used directly and by the retread PO receipt (cost = PO price).
+   */
+  async applyRetread(
+    tx: Tx,
+    tireId: string,
+    actor: AuthUser,
+    options: {
+      cost: Prisma.Decimal | string | null;
+      notes: string | null;
+      date?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
+  ): Promise<void> {
+    const tire = await this.tires.getOrThrow(tireId, tx);
+    if (tire.locationType !== TireLocationType.RETREAD) {
+      throw new ConflictException(
+        `Ban ${tire.serialNumber} tidak sedang di vulkanisir`,
+      );
+    }
+    const next = nextRetreadStatus(tire.retreadStatus);
+    if (!next) {
+      throw new ConflictException(
+        `Ban ${tire.serialNumber} sudah ${tire.retreadStatus}: tidak bisa divulkanisir lagi`,
+      );
+    }
+    const data = {
+      locationType: TireLocationType.WAREHOUSE,
+      retreadStatus: next,
+      // new tread: condition must be re-checked by a surveyor
+      lastPhysicalPercent: null,
+      lastTreadDepthMm: null,
+    };
+    await this.guardedUpdate(tx, tire, {
+      ...data,
+      expiryDate: this.engine.expiryDateFor({ ...tire, ...data }),
+    });
+    await this.engine.recordEvent(tx, actor, {
+      tireId: tire.id,
+      eventType: TireEventType.RETREADED,
+      eventDate: options.date,
+      fromLocationType: TireLocationType.RETREAD,
+      toLocationType: TireLocationType.WAREHOUSE,
+      retreadStatusBefore: tire.retreadStatus,
+      retreadStatusAfter: next,
+      amount: options.cost,
+      referenceType: options.referenceType,
+      referenceId: options.referenceId,
+      notes: options.notes,
+    });
+  }
+
+  /** Retread PO receipt: the vendor refused this casing, so it comes back as AFKIR. */
+  async rejectRetread(
+    tx: Tx,
+    tireId: string,
+    actor: AuthUser,
+    options: {
+      notes: string;
+      date: string;
+      referenceType: string;
+      referenceId: string;
+    },
+  ): Promise<void> {
+    const tire = await this.tires.getOrThrow(tireId, tx);
+    if (tire.locationType !== TireLocationType.RETREAD) {
+      throw new ConflictException(
+        `Ban ${tire.serialNumber} tidak sedang di vulkanisir`,
+      );
+    }
+    const { date, ...event } = options;
+    await this.writeOff(tx, tire, actor, { ...event, eventDate: date });
+  }
+
+  /**
+   * Approved retread PO: a used warehouse tire leaves for the vendor. A tire already
+   * set aside (unmounted to RETREAD) stays as it is. Returns true when it was moved.
+   */
+  async sendToRetread(
+    tx: Tx,
+    tireId: string,
+    actor: AuthUser,
+    reference: { notes: string; referenceType: string; referenceId: string },
+  ): Promise<boolean> {
+    const tire = await this.tires.getOrThrow(tireId, tx);
+    const blocked = retreadSendBlockReason(tire);
+    if (blocked) {
+      throw new ConflictException(blocked);
+    }
+    if (tire.locationType === TireLocationType.RETREAD) {
+      return false;
+    }
+    await this.relocate(tx, tire, TireLocationType.RETREAD);
+    await this.engine.recordEvent(tx, actor, {
+      tireId: tire.id,
+      eventType: TireEventType.SENT_TO_RETREAD,
+      fromLocationType: TireLocationType.WAREHOUSE,
+      toLocationType: TireLocationType.RETREAD,
+      retreadStatusBefore: tire.retreadStatus,
+      retreadStatusAfter: tire.retreadStatus,
+      ...reference,
+    });
+    return true;
+  }
+
+  /** Cancelled retread PO: the tire goes back to the warehouse with the same R status. */
+  async returnUnretreaded(
+    tx: Tx,
+    tireId: string,
+    actor: AuthUser,
+    reference: { notes: string; referenceType: string; referenceId: string },
+  ): Promise<void> {
+    const tire = await this.tires.getOrThrow(tireId, tx);
+    if (tire.locationType !== TireLocationType.RETREAD) {
+      return; // e.g. marked AFKIR meanwhile: already back in the warehouse
+    }
+    await this.relocate(tx, tire, TireLocationType.WAREHOUSE);
+    await this.engine.recordEvent(tx, actor, {
+      tireId: tire.id,
+      eventType: TireEventType.RECEIVED_TO_WAREHOUSE,
+      fromLocationType: TireLocationType.RETREAD,
+      toLocationType: TireLocationType.WAREHOUSE,
+      retreadStatusBefore: tire.retreadStatus,
+      retreadStatusAfter: tire.retreadStatus,
+      ...reference,
+    });
+  }
+
+  private async relocate(
+    tx: Tx,
+    tire: TireRecord,
+    locationType: TireLocationType,
+  ): Promise<void> {
+    await this.guardedUpdate(tx, tire, {
+      locationType,
+      expiryDate: this.engine.expiryDateFor({ ...tire, locationType }),
+    });
+  }
+
+  /** Gudang / mekanik flags an AFKIR tire in the warehouse for sale; Finance records the sale. */
+  async requestSale(
+    id: string,
+    dto: RequestTireSaleDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<TireActionResultDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const tire = await this.tires.getOrThrow(id, tx);
+      if (
+        tire.retreadStatus !== RetreadStatus.AFKIR ||
+        tire.locationType !== TireLocationType.WAREHOUSE
+      ) {
+        throw new ConflictException(
+          `Ban ${tire.serialNumber} harus berstatus AFKIR di gudang sebelum diajukan untuk dijual`,
+        );
+      }
+      if (tire.saleRequestedAt) {
+        throw new ConflictException(
+          `Ban ${tire.serialNumber} sudah diajukan untuk dijual`,
+        );
+      }
+      await this.guardedUpdate(tx, tire, {
+        saleRequestedAt: new Date(),
+        saleRequestedByName: actor.name,
+        saleRequestNote: dto.note ?? null,
+      });
+    });
+    return this.finish(id, 'tire.sale_request', actor, ip, []);
   }
 
   async markAfkir(
@@ -385,26 +550,43 @@ export class TireOperationsService {
           `Ban ${tire.serialNumber} sudah berstatus AFKIR`,
         );
       }
-      const data = {
-        locationType: TireLocationType.WAREHOUSE,
-        retreadStatus: RetreadStatus.AFKIR,
-      };
-      await this.guardedUpdate(tx, tire, {
-        ...data,
-        expiryDate: this.engine.expiryDateFor({ ...tire, ...data }),
-      });
-      await this.engine.recordEvent(tx, actor, {
-        tireId: tire.id,
-        eventType: TireEventType.MARKED_AFKIR,
-        eventDate: dto.date,
-        fromLocationType: tire.locationType,
-        toLocationType: TireLocationType.WAREHOUSE,
-        retreadStatusBefore: tire.retreadStatus,
-        retreadStatusAfter: RetreadStatus.AFKIR,
+      await this.writeOff(tx, tire, actor, {
         notes: dto.reason,
+        eventDate: dto.date,
       });
     });
     return this.finish(id, 'tire.afkir', actor, ip, []);
+  }
+
+  /** Unusable, kept in the warehouse's AFKIR area until it is destroyed or sold. */
+  private async writeOff(
+    tx: Tx,
+    tire: TireRecord,
+    actor: AuthUser,
+    event: {
+      notes: string;
+      eventDate?: string;
+      referenceType?: string;
+      referenceId?: string;
+    },
+  ): Promise<void> {
+    const data = {
+      locationType: TireLocationType.WAREHOUSE,
+      retreadStatus: RetreadStatus.AFKIR,
+    };
+    await this.guardedUpdate(tx, tire, {
+      ...data,
+      expiryDate: this.engine.expiryDateFor({ ...tire, ...data }),
+    });
+    await this.engine.recordEvent(tx, actor, {
+      tireId: tire.id,
+      eventType: TireEventType.MARKED_AFKIR,
+      fromLocationType: tire.locationType,
+      toLocationType: TireLocationType.WAREHOUSE,
+      retreadStatusBefore: tire.retreadStatus,
+      retreadStatusAfter: RetreadStatus.AFKIR,
+      ...event,
+    });
   }
 
   /** MOM 23: final status of an AFKIR tire — destroyed (SCRAPPED) or sold (SOLD). */
@@ -415,8 +597,11 @@ export class TireOperationsService {
     ip: string | null,
   ): Promise<TireActionResultDto> {
     this.assertNotFuture(dto.disposedAt, 'disposedAt', 'Tanggal status akhir');
+    if (dto.disposition === TireDisposition.SCRAPPED) {
+      this.assertMayWriteOff(actor);
+    }
     if (dto.disposition === TireDisposition.SOLD) {
-      if (!canSeePrices(actor)) {
+      if (!canWritePrices(actor)) {
         throw new ForbiddenException(
           'Penjualan ban hanya dapat dicatat oleh Admin/Finance',
         );
@@ -445,13 +630,29 @@ export class TireOperationsService {
           errors,
         });
       }
-    } else if (dto.salePrice !== undefined || dto.buyerName) {
+      if (!dto.attachmentIds?.length) {
+        throw new UnprocessableEntityException({
+          message: 'Validasi gagal',
+          errors: [
+            {
+              field: 'attachmentIds',
+              message:
+                'Bukti penjualan (kwitansi / bukti transfer) wajib dilampirkan',
+            },
+          ],
+        });
+      }
+    } else if (
+      dto.salePrice !== undefined ||
+      dto.buyerName ||
+      dto.attachmentIds?.length
+    ) {
       throw new UnprocessableEntityException({
         message: 'Validasi gagal',
         errors: [
           {
             field: 'salePrice',
-            message: 'Harga jual & pembeli hanya untuk ban yang dijual',
+            message: 'Harga jual, pembeli & bukti hanya untuk ban yang dijual',
           },
         ],
       });
@@ -482,7 +683,7 @@ export class TireOperationsService {
         buyerName: dto.buyerName ?? null,
         expiryDate: null,
       });
-      await this.engine.recordEvent(tx, actor, {
+      const eventId = await this.engine.recordEvent(tx, actor, {
         tireId: tire.id,
         eventType:
           dto.disposition === TireDisposition.SOLD
@@ -496,6 +697,16 @@ export class TireOperationsService {
           ? `${dto.reason} — Pembeli: ${dto.buyerName}`
           : dto.reason,
       });
+      if (dto.disposition === TireDisposition.SOLD) {
+        await this.attachments.claim(tx, {
+          ids: dto.attachmentIds ?? [],
+          categories: [AttachmentCategory.TIRE_SALE_PROOF],
+          entityType: AttachmentEntityType.TIRE_EVENT,
+          entityId: eventId,
+          actor,
+          field: 'attachmentIds',
+        });
+      }
     });
     return this.finish(id, 'tire.dispose', actor, ip, [], {
       disposition: dto.disposition,
@@ -673,6 +884,9 @@ export class TireOperationsService {
         `Ban ${tire.serialNumber} tidak sedang terpasang`,
       );
     }
+    if (destination === 'AFKIR') {
+      this.assertMayWriteOff(actor);
+    }
     if (destination === 'RETREAD') {
       const blocked = retreadBlockReason({
         serialNumber: tire.serialNumber,
@@ -736,6 +950,15 @@ export class TireOperationsService {
         retreadStatusAfter: retreadStatus,
         notes: notes ?? null,
       });
+    }
+  }
+
+  /** Writing a tire off is the decision of a division head. */
+  private assertMayWriteOff(actor: AuthUser): void {
+    if (!TIRE_AFKIR_ROLES.includes(actor.role)) {
+      throw new ForbiddenException(
+        'Ban hanya bisa diafkirkan oleh Kepala Mekanik, Kepala Gudang, atau Admin. Lepas ban ke gudang dulu',
+      );
     }
   }
 

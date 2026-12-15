@@ -25,6 +25,15 @@ export const AUDIT_STATUSES = [
   'RESCHEDULED',
   'OVERDUE',
 ] as const;
+export const AUDIT_MONTH_STATUSES = [
+  'ON_TIME',
+  'DISPENSED',
+  'LATE',
+  'MISSED',
+  'CURRENT',
+  'NO_DATA',
+] as const;
+
 export const COMPLIANCE_TIERS = [
   'TERKONTROL_BAIK',
   'CUKUP_TERKONTROL',
@@ -242,6 +251,22 @@ export class AuditSummaryDto {
   wellControlledCount: number;
 }
 
+export class ComplianceMonthDto {
+  @ApiProperty({ example: '2026-11' }) period: string;
+  @ApiProperty({
+    enum: AUDIT_MONTH_STATUSES,
+    description:
+      'ON_TIME tepat waktu · DISPENSED selesai dengan dispensasi · LATE selesai terlambat · MISSED tidak diaudit · CURRENT bulan berjalan · NO_DATA belum ada audit',
+  })
+  status: (typeof AUDIT_MONTH_STATUSES)[number];
+  @ApiProperty({ nullable: true, type: String, example: '2026-11-05' })
+  completedOn: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '2026-11-30' })
+  effectiveDueDate: string | null;
+  @ApiProperty() daysDelay: number;
+  @ApiProperty() rescheduleCount: number;
+}
+
 export class ComplianceItemDto {
   @ApiProperty({ type: AuditVehicleRefDto }) vehicle: AuditVehicleRefDto;
   @ApiProperty({
@@ -254,9 +279,16 @@ export class ComplianceItemDto {
   @ApiProperty() avgDelayDays: number;
   @ApiProperty({
     enum: COMPLIANCE_TIERS,
-    description: '≥80% TERKONTROL_BAIK, ≥50% CUKUP_TERKONTROL',
+    nullable: true,
+    description:
+      '≥80% TERKONTROL_BAIK, ≥50% CUKUP_TERKONTROL; null = belum ada bulan yang ditutup',
   })
-  tier: (typeof COMPLIANCE_TIERS)[number];
+  tier: (typeof COMPLIANCE_TIERS)[number] | null;
+  @ApiProperty({
+    type: [ComplianceMonthDto],
+    description: 'Status per bulan, urut lama → baru (jumlah = months)',
+  })
+  months: ComplianceMonthDto[];
   @ApiProperty({ enum: AUDIT_STATUSES })
   currentStatus: (typeof AUDIT_STATUSES)[number];
   @ApiProperty() tireDoneThisMonth: boolean;

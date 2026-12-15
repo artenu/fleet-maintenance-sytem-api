@@ -34,11 +34,13 @@ import {
   allowedConditions,
   computeFitness,
   isBatteryChecks,
+  mainDefectOf,
 } from './bap-rules.js';
 import type {
   ChecklistItemDto,
   CreateVehicleInspectionDto,
   InspectionItemDto,
+  LatestBapDto,
   ListVehicleInspectionsQueryDto,
   UpdateVehicleInspectionDto,
   VehicleInspectionResponseDto,
@@ -141,6 +143,31 @@ export class VehicleInspectionsService {
         total,
       },
     );
+  }
+
+  /** Latest submitted/approved BAP per truck (dashboard readiness). */
+  async latestSubmittedByVehicle(
+    vehicleIds: string[],
+  ): Promise<Map<string, LatestBapDto>> {
+    if (vehicleIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.vehicleInspection.findMany({
+      where: {
+        ...notDeleted,
+        vehicleId: { in: vehicleIds },
+        status: {
+          in: [
+            VehicleInspectionStatus.SUBMITTED,
+            VehicleInspectionStatus.APPROVED,
+          ],
+        },
+      },
+      include: { items: true },
+      orderBy: [{ vehicleId: 'asc' }, { inspectedAt: 'desc' }],
+      distinct: ['vehicleId'],
+    });
+    return new Map(rows.map((row) => [row.vehicleId, this.toLatestBap(row)]));
   }
 
   async findOne(id: string): Promise<VehicleInspectionResponseDto> {
@@ -539,6 +566,23 @@ export class VehicleInspectionsService {
       update: { lastValue: { increment: 1 } },
     });
     return `BAP/${yyyyMm.replace('-', '/')}/${String(seq.lastValue).padStart(4, '0')}`;
+  }
+
+  private toLatestBap(
+    row: VehicleInspection & { items: VehicleInspectionItem[] },
+  ): LatestBapDto {
+    const battery = isBatteryChecks(row.batteryChecks)
+      ? row.batteryChecks
+      : null;
+    return {
+      id: row.id,
+      inspectionNumber: row.inspectionNumber,
+      status: row.status,
+      inspectedAt: row.inspectedAt,
+      verifierName: row.verifierName,
+      fitness: computeFitness(row.items, battery),
+      mainDefect: mainDefectOf(row.items),
+    };
   }
 
   private toResponse(

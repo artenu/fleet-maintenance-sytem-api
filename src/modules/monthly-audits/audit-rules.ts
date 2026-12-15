@@ -132,3 +132,27 @@ export function complianceTier(onTimeRatePercent: number): ComplianceTier {
   }
   return 'KURANG_TERKONTROL';
 }
+
+/** One square in the compliance strip (FE "Historical Unit"). */
+export type AuditMonthStatus =
+  'ON_TIME' | 'DISPENSED' | 'LATE' | 'MISSED' | 'CURRENT' | 'NO_DATA';
+
+/**
+ * Status of one month: done on time / done with dispensation / done late,
+ * not done after the deadline (MISSED), still open (CURRENT), or no audit record.
+ */
+export function monthStatus(
+  audit: AuditDates | null,
+  today: string,
+): AuditMonthStatus {
+  if (!audit) {
+    return 'NO_DATA';
+  }
+  if (audit.completedOn) {
+    if (audit.rescheduleCount > 0) {
+      return 'DISPENSED';
+    }
+    return timeliness(audit, today).daysDelay > 0 ? 'LATE' : 'ON_TIME';
+  }
+  return daysUntilDue(audit, today) < 0 ? 'MISSED' : 'CURRENT';
+}

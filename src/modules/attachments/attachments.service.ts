@@ -20,6 +20,7 @@ import {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { FieldError } from '../../common/pipes/validation.pipe.js';
+import { canSeePrices } from '../../common/access/prices.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
@@ -50,6 +51,12 @@ export interface UploadedFile {
   buffer: Buffer;
   size: number;
 }
+
+const FINANCE_ONLY_CATEGORIES: AttachmentCategory[] = [
+  AttachmentCategory.SUPPLIER_INVOICE_DOCUMENT,
+  AttachmentCategory.PAYMENT_PROOF,
+  AttachmentCategory.TIRE_SALE_PROOF,
+];
 
 export interface ClaimRequest {
   ids: string[];
@@ -297,10 +304,15 @@ export class AttachmentsService
   /** Metadata + fresh URL. A staged upload is visible to its uploader only. */
   async findOne(id: string, actor: AuthUser): Promise<AttachmentResponseDto> {
     const row = await this.getOrThrow(id);
+    const ownUpload = row.uploadedByUserId === actor.id;
+    if (row.entityId === null && !ownUpload && actor.role !== UserRole.ADMIN) {
+      throw new NotFoundException('Lampiran tidak ditemukan');
+    }
+    // invoices and payment proofs show amounts: Admin & Finance only
     if (
-      row.entityId === null &&
-      row.uploadedByUserId !== actor.id &&
-      actor.role !== UserRole.ADMIN
+      FINANCE_ONLY_CATEGORIES.includes(row.category) &&
+      !ownUpload &&
+      !canSeePrices(actor)
     ) {
       throw new NotFoundException('Lampiran tidak ditemukan');
     }

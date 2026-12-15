@@ -20,17 +20,21 @@ datasource db {
 // ============================================================
 
 enum UserRole {
-  /// Admin Sistem: kelola user & master data
+  /// Admin Sistem: semua akses, kelola user & master data
   ADMIN
-  /// Kepala Mekanik: aksi bengkel ban, toleransi +5.000 KM, approve BAP, dispensasi audit
-  HEAD_MECHANIC
-  /// Surveyor: inspeksi ban & BAP
-  SURVEYOR
-  /// Admin Gudang: terima ban (tanpa harga), stok, AFKIR & musnahkan
-  WAREHOUSE_ADMIN
-  /// Finance: harga, penjualan ban bekas, (purchasing — menyusul)
+  /// Kepala Finance: setujui/tolak/tutup PO, lepas tagihan, batalkan pembayaran
+  FINANCE_HEAD
+  /// Staf Finance: harga, tagihan, pembayaran, penjualan ban afkir
   FINANCE
-  /// Manajemen: hanya melihat
+  /// Kepala Mekanik: approve BAP, toleransi +5.000 KM, dispensasi audit, AFKIR
+  HEAD_MECHANIC
+  /// Mekanik (dulu SURVEYOR): aksi ban, sasis, inspeksi ban, isi BAP
+  MECHANIC
+  /// Kepala Gudang: ajukan PO, stok opname, AFKIR ban gudang
+  WAREHOUSE_HEAD
+  /// Staf Gudang: draft PO, terima barang, barang keluar, catat servis
+  WAREHOUSE_ADMIN
+  /// Direktur / manajemen: hanya melihat, termasuk harga & rekap
   VIEWER
 }
 
@@ -229,6 +233,7 @@ model AuditLog {
 
   @@index([targetType, targetId])
   @@index([createdAt])
+  @@index([actorUserId, createdAt])
   @@map("audit_logs")
 }
 
@@ -253,13 +258,16 @@ model Vehicle {
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  currentChassis     Chassis?            @relation("VehicleCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
+  currentChassis     Chassis?                 @relation("VehicleCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
   chassisAssignments ChassisAssignment[]
   odometerReadings   OdometerReading[]
-  mountedTires       Tire[]              @relation("TireCurrentVehicle")
+  mountedTires       Tire[]                   @relation("TireCurrentVehicle")
   monthlyAudits      MonthlyAudit[]
   vehicleInspections VehicleInspection[]
   tireInspections    TireInspection[]
+  stockMovements     InventoryStockMovement[]
+  serviceRecords     ServiceRecord[]
+  workOrders         WorkOrder[]
 
   // unit_code / plate_number unique among non-deleted rows: partial indexes in migration SQL
   @@map("vehicles")
@@ -278,10 +286,13 @@ model Chassis {
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  currentHeads       Vehicle[]           @relation("VehicleCurrentChassis")
+  currentHeads       Vehicle[]                @relation("VehicleCurrentChassis")
   assignments        ChassisAssignment[]
-  mountedTires       Tire[]              @relation("TireCurrentChassis")
+  mountedTires       Tire[]                   @relation("TireCurrentChassis")
   vehicleInspections VehicleInspection[]
+  stockMovements     InventoryStockMovement[]
+  serviceRecords     ServiceRecord[]
+  workOrders         WorkOrder[]
 
   // chassis_code unique among non-deleted rows: partial index in migration SQL
   @@map("chassis")
@@ -340,7 +351,8 @@ model TireBrand {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  tires Tire[]
+  tires          Tire[]
+  inventoryItems InventoryItem[]
 
   // name unique among non-deleted rows: partial index in migration SQL
   @@map("tire_brands")
@@ -357,6 +369,10 @@ model Tire {
   purchaseDate       DateTime?     @map("purchase_date") @db.Date
   purchasePrice      Decimal?      @map("purchase_price") @db.Decimal(18, 2)
   supplierName       String?       @map("supplier_name")
+  /// Ban dibeli lewat PO: jenis ban, pemasok & baris penerimaan DO-nya
+  inventoryItemId    String?       @map("inventory_item_id") @db.Uuid
+  supplierId         String?       @map("supplier_id") @db.Uuid
+  goodsReceiptItemId String?       @map("goods_receipt_item_id") @db.Uuid
   warehouseEntryDate DateTime?     @map("warehouse_entry_date") @db.Date
   firstInstalledAt   DateTime?     @map("first_installed_at") @db.Date
   expiryDate         DateTime?     @map("expiry_date") @db.Date
@@ -385,19 +401,27 @@ model Tire {
   overrideAt       DateTime? @map("override_at") @db.Timestamptz(3)
 
   // final status (MOM 23)
-  finalDisposition TireDisposition? @map("final_disposition")
-  disposedAt       DateTime?        @map("disposed_at") @db.Date
-  disposalReason   String?          @map("disposal_reason")
-  salePrice        Decimal?         @map("sale_price") @db.Decimal(18, 2)
-  buyerName        String?          @map("buyer_name")
+  finalDisposition    TireDisposition? @map("final_disposition")
+  disposedAt          DateTime?        @map("disposed_at") @db.Date
+  disposalReason      String?          @map("disposal_reason")
+  salePrice           Decimal?         @map("sale_price") @db.Decimal(18, 2)
+  buyerName           String?          @map("buyer_name")
+  /// Gudang / mekanik menandai ban AFKIR siap dijual; harga & bukti dicatat Finance
+  saleRequestedAt     DateTime?        @map("sale_requested_at") @db.Timestamptz(3)
+  saleRequestedByName String?          @map("sale_requested_by_name")
+  saleRequestNote     String?          @map("sale_request_note")
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  brand          TireBrand        @relation(fields: [brandId], references: [id])
-  currentVehicle Vehicle?         @relation("TireCurrentVehicle", fields: [currentVehicleId], references: [id], onDelete: SetNull)
-  currentChassis Chassis?         @relation("TireCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
+  brand          TireBrand               @relation(fields: [brandId], references: [id])
+  inventoryItem  InventoryItem?          @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  supplier       Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  receiptItem    GoodsReceiptItem?       @relation(fields: [goodsReceiptItemId], references: [id], onDelete: Restrict)
+  retreadLines   PurchaseOrderItemTire[]
+  currentVehicle Vehicle?                @relation("TireCurrentVehicle", fields: [currentVehicleId], references: [id], onDelete: SetNull)
+  currentChassis Chassis?                @relation("TireCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
   events         TireEvent[]
   inspections    TireInspection[]
 
@@ -405,6 +429,7 @@ model Tire {
   @@index([locationType])
   @@index([currentVehicleId])
   @@index([currentChassisId])
+  @@index([inventoryItemId])
   @@map("tires")
 }
 
@@ -579,6 +604,352 @@ model DocumentSequence {
 }
 
 // ============================================================
+// INVENTORY (SPAREPART & CONSUMABLE) — quantity-tracked stock
+// Tires stay in `tires` (tracked one by one per serial number).
+// ============================================================
+
+/// How a category is planned: routine interval vs replaced on condition.
+enum InventoryCategoryType {
+  CONSUMABLE
+  CONDITION_BASED
+}
+
+/// Base (smallest) unit in which stock is counted
+enum InventoryItemKind {
+  PART
+  TIRE
+  SERVICE
+}
+
+enum InventoryUnit {
+  LITER
+  KG
+  PCS
+  BOTTLE
+  SET
+}
+
+enum StockMovementType {
+  /// Barang masuk
+  RECEIPT
+  /// Barang keluar: wajib untuk satu truk atau satu sasis
+  ISSUE
+  /// Koreksi stok opname (termasuk stok awal)
+  ADJUSTMENT
+  /// Pembatalan satu mutasi yang salah input
+  REVERSAL
+}
+
+/// Sort/extend by adding rows (seed), never by changing the enum.
+model InventoryCategory {
+  id        String                @id @default(uuid()) @db.Uuid
+  code      String                @unique
+  name      String
+  type      InventoryCategoryType
+  sortOrder Int                   @default(0) @map("sort_order")
+  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items InventoryItem[]
+
+  @@map("inventory_categories")
+}
+
+/// What a supplier sells; a PO only goes to a supplier that covers its items
+enum SupplierCategory {
+  TIRE
+  RETREAD
+  PART
+}
+
+model Supplier {
+  id                String             @id @default(uuid()) @db.Uuid
+  name              String
+  contactName       String?            @map("contact_name")
+  phone             String?
+  address           String?
+  notes             String?
+  /// Default payment term in days after the invoice; 0 = cash / COD; null = not agreed yet
+  paymentTermDays   Int?               @map("payment_term_days")
+  categories        SupplierCategory[] @default([])
+  /// NPWP, digits only (15 or 16)
+  taxNumber         String?            @map("tax_number")
+  /// Bank account: all three or none (CHECK in migration SQL)
+  bankName          String?            @map("bank_name")
+  bankAccountNumber String?            @map("bank_account_number")
+  bankAccountHolder String?            @map("bank_account_holder")
+  isActive          Boolean            @default(true) @map("is_active")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?          @map("deleted_at") @db.Timestamptz(3)
+
+  prices         InventoryItemPrice[]
+  movements      InventoryStockMovement[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
+  invoices       SupplierInvoice[]
+  tires          Tire[]
+
+  // name unique among non-deleted rows: partial index in migration SQL
+  @@map("suppliers")
+}
+
+/// One stock item. stock_quantity & average_cost are snapshots of the ledger
+/// (inventory_stock_movements) and only change together with a new movement.
+model InventoryItem {
+  id                   String            @id @default(uuid()) @db.Uuid
+  /// Internal code, always present (many consumables have no manufacturer part number)
+  itemCode             String            @map("item_code")
+  name                 String
+  categoryId           String            @map("category_id") @db.Uuid
+  brand                String?
+  /// Manufacturer part number, normalised: upper case, no spaces/hyphens
+  partNumber           String?           @map("part_number")
+  alternatePartNumbers String[]          @default([]) @map("alternate_part_numbers")
+  specification        String?
+  unit                 InventoryUnit
+  /// PART = stok per jumlah; TIRE = ban baru per nomor seri (stok = ban siap pakai di gudang); SERVICE = jasa (vulkanisir), tanpa stok
+  kind                 InventoryItemKind @default(PART)
+  /// TIRE: merk, ukuran & pola tapak untuk data ban yang dibuat saat barang diterima
+  tireBrandId          String?           @map("tire_brand_id") @db.Uuid
+  tireSize             String?           @map("tire_size")
+  tireTreadPattern     String?           @map("tire_tread_pattern")
+  /// Purchase pack, e.g. "Drum" = 209 LITER
+  packName             String?           @map("pack_name")
+  packSize             Decimal?          @map("pack_size") @db.Decimal(12, 3)
+  /// 0 = low-stock alert off
+  minimumStock         Decimal           @default(0) @map("minimum_stock") @db.Decimal(12, 3)
+  stockQuantity        Decimal           @default(0) @map("stock_quantity") @db.Decimal(12, 3)
+  /// Moving average cost per base unit; null until a priced movement exists
+  averageCost          Decimal?          @map("average_cost") @db.Decimal(18, 4)
+  storageLocation      String?           @map("storage_location")
+  notes                String?
+  isActive             Boolean           @default(true) @map("is_active")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(3)
+
+  category     InventoryCategory        @relation(fields: [categoryId], references: [id])
+  tireBrand    TireBrand?               @relation(fields: [tireBrandId], references: [id], onDelete: Restrict)
+  tires        Tire[]
+  prices       InventoryItemPrice[]
+  movements    InventoryStockMovement[]
+  servicePlans ServicePlan[]
+  poItems      PurchaseOrderItem[]
+  receiptItems GoodsReceiptItem[]
+  workItems    WorkOrderItem[]
+
+  // item_code / part_number unique among non-deleted rows, stock >= 0: SQL in migration
+  @@index([categoryId])
+  @@index([kind])
+  @@map("inventory_items")
+}
+
+/// Price list history (append-only). The current price is the latest valid_from <= today.
+model InventoryItemPrice {
+  id              String   @id @default(uuid()) @db.Uuid
+  itemId          String   @map("item_id") @db.Uuid
+  supplierId      String?  @map("supplier_id") @db.Uuid
+  /// Per base unit, before discount and PPN
+  listPrice       Decimal  @map("list_price") @db.Decimal(18, 2)
+  discountAmount  Decimal  @default(0) @map("discount_amount") @db.Decimal(18, 2)
+  discountPercent Decimal  @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  taxPercent      Decimal  @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  validFrom       DateTime @map("valid_from") @db.Date
+  sourceNote      String?  @map("source_note")
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdByName   String?  @map("created_by_name")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item     InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  supplier Supplier?     @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, validFrom(sort: Desc)])
+  @@map("inventory_item_prices")
+}
+
+/// Append-only stock ledger. Never updated or deleted; mistakes are corrected with a REVERSAL.
+/// Purchasing (goods receipt) and Maintenance (work order) will post here via reference_type/id.
+model InventoryStockMovement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  itemId              String            @map("item_id") @db.Uuid
+  type                StockMovementType
+  movementDate        DateTime          @map("movement_date") @db.Date
+  /// Signed: + in, - out
+  quantity            Decimal           @db.Decimal(12, 3)
+  balanceAfter        Decimal           @map("balance_after") @db.Decimal(12, 3)
+  /// Cost per base unit at the time of the movement (incl. discount & PPN); null = unknown
+  unitCost            Decimal?          @map("unit_cost") @db.Decimal(18, 4)
+  supplierId          String?           @map("supplier_id") @db.Uuid
+  vehicleId           String?           @map("vehicle_id") @db.Uuid
+  chassisId           String?           @map("chassis_id") @db.Uuid
+  unitCodeSnapshot    String?           @map("unit_code_snapshot")
+  plateNumberSnapshot String?           @map("plate_number_snapshot")
+  odometerKm          Int?              @map("odometer_km")
+  reversalOfId        String?           @unique @map("reversal_of_id") @db.Uuid
+  referenceType       String?           @map("reference_type")
+  referenceId         String?           @map("reference_id") @db.Uuid
+  /// Supplier delivery note / invoice number
+  documentNumber      String?           @map("document_number")
+  notes               String?
+  actorUserId         String?           @map("actor_user_id") @db.Uuid
+  actorName           String?           @map("actor_name")
+  actorRole           String?           @map("actor_role")
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item          InventoryItem           @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  supplier      Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  receiptItem   GoodsReceiptItem?
+  vehicle       Vehicle?                @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  chassis       Chassis?                @relation(fields: [chassisId], references: [id], onDelete: Restrict)
+  reversalOf    InventoryStockMovement? @relation("MovementReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy    InventoryStockMovement? @relation("MovementReversal")
+  serviceRecord ServiceRecord?
+  workOrderItem WorkOrderItem?
+
+  @@index([itemId, createdAt(sort: Desc)])
+  @@index([vehicleId, movementDate(sort: Desc)])
+  @@index([chassisId, movementDate(sort: Desc)])
+  @@index([movementDate])
+  @@index([referenceType, referenceId])
+  @@map("inventory_stock_movements")
+}
+
+// ============================================================
+// SERVICE PLANS — which job uses which item, how much, how often
+// ============================================================
+
+enum ServiceTarget {
+  TRACTOR_HEAD
+  CHASSIS
+}
+
+model ServicePlan {
+  id               String        @id @default(uuid()) @db.Uuid
+  code             String        @unique
+  name             String
+  target           ServiceTarget
+  /// Applies to trucks whose model contains this text (e.g. "FG 260 TH"); null = every unit of the target
+  vehicleModel     String?       @map("vehicle_model")
+  itemId           String        @map("item_id") @db.Uuid
+  standardQuantity Decimal       @map("standard_quantity") @db.Decimal(12, 3)
+  intervalKm       Int?          @map("interval_km")
+  intervalMonths   Int?          @map("interval_months")
+  sortOrder        Int           @default(0) @map("sort_order")
+  notes            String?
+  isActive         Boolean       @default(true) @map("is_active")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  item      InventoryItem   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  records   ServiceRecord[]
+  workItems WorkOrderItem[]
+
+  // at least one interval, all > 0: CHECK in migration
+  @@index([itemId])
+  @@map("service_plans")
+}
+
+/// "This job was done on this unit": created by a stock issue, or entered by hand
+/// (work done before go-live). Voided when the stock issue is reversed.
+model ServiceRecord {
+  id              String    @id @default(uuid()) @db.Uuid
+  servicePlanId   String    @map("service_plan_id") @db.Uuid
+  vehicleId       String?   @map("vehicle_id") @db.Uuid
+  chassisId       String?   @map("chassis_id") @db.Uuid
+  doneDate        DateTime  @map("done_date") @db.Date
+  /// Head odometer, or the chassis virtual odometer for CHASSIS plans
+  odometerKm      Int?      @map("odometer_km")
+  stockMovementId String?   @unique @map("stock_movement_id") @db.Uuid
+  notes           String?
+  voidedAt        DateTime? @map("voided_at") @db.Timestamptz(3)
+  createdByUserId String?   @map("created_by_user_id") @db.Uuid
+  createdByName   String?   @map("created_by_name")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan          ServicePlan             @relation(fields: [servicePlanId], references: [id], onDelete: Restrict)
+  vehicle       Vehicle?                @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  chassis       Chassis?                @relation(fields: [chassisId], references: [id], onDelete: Restrict)
+  stockMovement InventoryStockMovement? @relation(fields: [stockMovementId], references: [id], onDelete: Restrict)
+
+  // exactly one of vehicle_id / chassis_id: CHECK in migration
+  @@index([vehicleId, servicePlanId, doneDate(sort: Desc)])
+  @@index([chassisId, servicePlanId, doneDate(sort: Desc)])
+  @@map("service_records")
+}
+
+// ============================================================
+// WORK ORDERS (SPK) — one repair job in the workshop, for one truck or one chassis
+// ============================================================
+
+enum WorkOrderStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+/// Opening locks the unit (operational_status = MAINTENANCE); completing takes the parts
+/// out of stock and makes the unit ready again. Max one OPEN work order per unit.
+model WorkOrder {
+  id                  String          @id @default(uuid()) @db.Uuid
+  /// SPK/2026/12/0001
+  workOrderNumber     String          @unique @map("work_order_number")
+  status              WorkOrderStatus @default(OPEN)
+  vehicleId           String?         @map("vehicle_id") @db.Uuid
+  chassisId           String?         @map("chassis_id") @db.Uuid
+  unitCodeSnapshot    String          @map("unit_code_snapshot")
+  plateNumberSnapshot String?         @map("plate_number_snapshot")
+  /// Given back to the unit when the work order is cancelled
+  previousUnitStatus  VehicleStatus   @map("previous_unit_status")
+  complaint           String
+  mechanicName        String?         @map("mechanic_name")
+  workDone            String?         @map("work_done")
+  odometerKm          Int?            @map("odometer_km")
+  /// Jasa / ongkos bengkel luar; filled in by Finance
+  laborCost           Decimal?        @map("labor_cost") @db.Decimal(18, 2)
+  openedByUserId      String?         @map("opened_by_user_id") @db.Uuid
+  openedByName        String?         @map("opened_by_name")
+  completedAt         DateTime?       @map("completed_at") @db.Timestamptz(3)
+  completedByName     String?         @map("completed_by_name")
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByName     String?         @map("cancelled_by_name")
+  cancelReason        String?         @map("cancel_reason")
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  vehicle Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  chassis Chassis?        @relation(fields: [chassisId], references: [id], onDelete: Restrict)
+  items   WorkOrderItem[]
+
+  // exactly one of vehicle_id / chassis_id (CHECK) and one OPEN per unit (partial unique index): migration
+  @@index([status, createdAt(sort: Desc)])
+  @@index([vehicleId, createdAt(sort: Desc)])
+  @@index([chassisId, createdAt(sort: Desc)])
+  @@map("work_orders")
+}
+
+/// Part used by a work order. The stock movement exists only after completion.
+model WorkOrderItem {
+  id              String  @id @default(uuid()) @db.Uuid
+  workOrderId     String  @map("work_order_id") @db.Uuid
+  itemId          String  @map("item_id") @db.Uuid
+  servicePlanId   String? @map("service_plan_id") @db.Uuid
+  quantity        Decimal @db.Decimal(12, 3)
+  sortOrder       Int     @default(0) @map("sort_order")
+  stockMovementId String? @unique @map("stock_movement_id") @db.Uuid
+
+  workOrder     WorkOrder               @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  item          InventoryItem           @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  servicePlan   ServicePlan?            @relation(fields: [servicePlanId], references: [id], onDelete: Restrict)
+  stockMovement InventoryStockMovement? @relation(fields: [stockMovementId], references: [id], onDelete: Restrict)
+
+  // quantity > 0: CHECK in migration
+  @@index([workOrderId])
+  @@index([itemId])
+  @@map("work_order_items")
+}
+
+// ============================================================
 // FILES
 // ============================================================
 
@@ -591,6 +962,14 @@ enum AttachmentCategory {
   TIRE_OVERRIDE_PHOTO
   /// SOP: foto pengemudi di depan unit (wajib sebelum BAP disubmit)
   BAP_DRIVER_PHOTO
+  /// Foto / scan DO (surat jalan) yang sudah ditandatangani saat barang diterima (wajib)
+  DELIVERY_ORDER_DOCUMENT
+  /// Tagihan pemasok dan Faktur Pajak (wajib saat tagihan dicatat)
+  SUPPLIER_INVOICE_DOCUMENT
+  /// Bukti bayar: screenshot transfer, kwitansi, atau foto serah terima COD (wajib)
+  PAYMENT_PROOF
+  /// Bukti penjualan ban AFKIR: kwitansi / bukti transfer dari pembeli (wajib)
+  TIRE_SALE_PROOF
   /// Scan/foto BAP bertanda tangan
   BAP_DOCUMENT
 }
@@ -600,6 +979,9 @@ enum AttachmentEntityType {
   TIRE_INSPECTION
   TIRE_EVENT
   VEHICLE_INSPECTION
+  GOODS_RECEIPT
+  SUPPLIER_INVOICE
+  SUPPLIER_PAYMENT
 }
 
 /// Uploaded file metadata. Uploads are first STAGED (entity null, owned by the uploader),
@@ -625,4 +1007,252 @@ model Attachment {
   @@index([entityType, entityId])
   @@index([uploadedByUserId, createdAt])
   @@map("attachments")
+}
+
+// ============================================================
+// PURCHASING — PO → DO (goods receipt) → supplier invoice → payment
+// Gudang drafts the PO (quantities only), Finance prices & approves every PO,
+// gudang receives against the DO (stock goes up), Finance matches the invoice
+// to PO × received quantity and pays it with a proof.
+// ============================================================
+
+enum PurchaseOrderStatus {
+  /// Gudang is still editing; no prices yet
+  DRAFT
+  /// Waiting for Finance approval
+  SUBMITTED
+  /// Approved & priced; waiting for goods
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  REJECTED
+  CANCELLED
+  /// Approved, part received, the rest will not come (closed by Finance)
+  CLOSED
+}
+
+enum SupplierInvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  /// Amount does not match PO × received quantity: no payment until released
+  ON_HOLD
+  CANCELLED
+}
+
+enum PaymentMethod {
+  TRANSFER
+  CASH
+  /// Paid in cash on delivery, handover photo with the supplier
+  COD
+}
+
+/// One order to one supplier. Prices & totals are null until Finance approves.
+model PurchaseOrder {
+  id                    String              @id @default(uuid()) @db.Uuid
+  /// PO-YYYYMM-0001, generated on create
+  poNumber              String              @unique @map("po_number")
+  supplierId            String              @map("supplier_id") @db.Uuid
+  status                PurchaseOrderStatus @default(DRAFT)
+  /// Asked to the supplier; shown in tables and on the PO document
+  requestedDeliveryDate DateTime            @map("requested_delivery_date") @db.Date
+  deliveryAddress       String?             @map("delivery_address")
+  /// Copied from the supplier, set by Finance on approval; 0 = COD
+  paymentTermDays       Int?                @map("payment_term_days")
+  notes                 String?
+  subtotal              Decimal?            @db.Decimal(18, 2)
+  discountTotal         Decimal?            @map("discount_total") @db.Decimal(18, 2)
+  taxTotal              Decimal?            @map("tax_total") @db.Decimal(18, 2)
+  grandTotal            Decimal?            @map("grand_total") @db.Decimal(18, 2)
+  createdByUserId       String?             @map("created_by_user_id") @db.Uuid
+  createdByName         String?             @map("created_by_name")
+  /// Role of the creator at the time (snapshot, printed on the PO)
+  createdByRole         UserRole?           @map("created_by_role")
+  submittedAt           DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  /// Approver snapshot, kept even if the PO is later cancelled / closed (printed on the PO)
+  approvedAt            DateTime?           @map("approved_at") @db.Timestamptz(3)
+  approvedByUserId      String?             @map("approved_by_user_id") @db.Uuid
+  approvedByName        String?             @map("approved_by_name")
+  approvedByRole        UserRole?           @map("approved_by_role")
+  decidedAt             DateTime?           @map("decided_at") @db.Timestamptz(3)
+  decidedByUserId       String?             @map("decided_by_user_id") @db.Uuid
+  decidedByName         String?             @map("decided_by_name")
+  /// Rejection / cancellation / closing reason
+  statusReason          String?             @map("status_reason")
+  /// Finance marked the PO as sent to the supplier
+  sentAt                DateTime?           @map("sent_at") @db.Timestamptz(3)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt             DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  supplier Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items    PurchaseOrderItem[]
+  receipts GoodsReceipt[]
+  invoices SupplierInvoice[]
+
+  @@index([status, requestedDeliveryDate])
+  @@index([supplierId, createdAt(sort: Desc)])
+  @@map("purchase_orders")
+}
+
+/// One item on a PO. Price parts follow the price list (discount, then PPN).
+/// Harga baris PO: per satuan, atau satu harga borongan untuk seluruh baris (vulkanisir per batch)
+enum PriceBasis {
+  PER_UNIT
+  PER_BATCH
+}
+
+model PurchaseOrderItem {
+  id               String     @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String     @map("purchase_order_id") @db.Uuid
+  itemId           String     @map("item_id") @db.Uuid
+  quantity         Decimal    @db.Decimal(12, 3)
+  receivedQuantity Decimal    @default(0) @map("received_quantity") @db.Decimal(12, 3)
+  /// SERVICE (vulkanisir): ban yang ditolak vendor; tidak ditagih dan tidak ditunggu lagi
+  rejectedQuantity Decimal    @default(0) @map("rejected_quantity") @db.Decimal(12, 3)
+  listPrice        Decimal?   @map("list_price") @db.Decimal(18, 2)
+  discountAmount   Decimal?   @map("discount_amount") @db.Decimal(18, 2)
+  discountPercent  Decimal?   @map("discount_percent") @db.Decimal(5, 2)
+  taxPercent       Decimal?   @map("tax_percent") @db.Decimal(5, 2)
+  /// PER_BATCH: listPrice & discount are for the whole line, netUnitPrice = lineTotal / quantity
+  priceBasis       PriceBasis @default(PER_UNIT) @map("price_basis")
+  /// Net per base unit (after discount & PPN); becomes the stock cost on receipt
+  netUnitPrice     Decimal?   @map("net_unit_price") @db.Decimal(18, 2)
+  lineTotal        Decimal?   @map("line_total") @db.Decimal(18, 2)
+  notes            String?
+
+  purchaseOrder PurchaseOrder           @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  item          InventoryItem           @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  receiptItems  GoodsReceiptItem[]
+  /// SERVICE (vulkanisir): ban yang dikirim ke vendor pada baris ini
+  tires         PurchaseOrderItemTire[]
+
+  @@unique([purchaseOrderId, itemId])
+  @@index([itemId])
+  @@map("purchase_order_items")
+}
+
+/// Goods arrived with a DO (surat jalan). Stock goes up here, never on approval.
+model GoodsReceipt {
+  id                  String   @id @default(uuid()) @db.Uuid
+  /// GR-YYYYMM-0001
+  receiptNumber       String   @unique @map("receipt_number")
+  purchaseOrderId     String   @map("purchase_order_id") @db.Uuid
+  supplierId          String   @map("supplier_id") @db.Uuid
+  deliveryOrderNumber String   @map("delivery_order_number")
+  receivedDate        DateTime @map("received_date") @db.Date
+  notes               String?
+  receivedByUserId    String?  @map("received_by_user_id") @db.Uuid
+  receivedByName      String?  @map("received_by_name")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier      Supplier           @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items         GoodsReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([receivedDate])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  goodsReceiptId      String  @map("goods_receipt_id") @db.Uuid
+  purchaseOrderItemId String  @map("purchase_order_item_id") @db.Uuid
+  itemId              String  @map("item_id") @db.Uuid
+  /// Accepted into stock
+  quantity            Decimal @db.Decimal(12, 3)
+  /// The ledger row this receipt created (PART only; TIRE / SERVICE lines have none)
+  stockMovementId     String? @unique @map("stock_movement_id") @db.Uuid
+  notes               String?
+
+  goodsReceipt      GoodsReceipt            @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem       @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  item              InventoryItem           @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  stockMovement     InventoryStockMovement? @relation(fields: [stockMovementId], references: [id], onDelete: Restrict)
+  /// TIRE: ban baru yang dibuat dari penerimaan ini
+  tires             Tire[]
+  /// SERVICE: ban yang kembali dari vulkanisir di penerimaan ini
+  returnedTires     PurchaseOrderItemTire[]
+
+  @@index([purchaseOrderItemId])
+  @@index([itemId])
+  @@map("goods_receipt_items")
+}
+
+/// Ban yang dikirim ke vendor vulkanisir pada satu baris PO jasa; kembali lewat penerimaan DO
+model PurchaseOrderItemTire {
+  id                  String    @id @default(uuid()) @db.Uuid
+  purchaseOrderItemId String    @map("purchase_order_item_id") @db.Uuid
+  tireId              String    @map("tire_id") @db.Uuid
+  /// Diambil dari stok gudang saat PO disetujui; kembali ke gudang jika PO dibatalkan
+  takenFromWarehouse  Boolean   @default(false) @map("taken_from_warehouse")
+  returnedAt          DateTime? @map("returned_at") @db.Date
+  /// Diisi bila vendor menolak ban ini: kembali sebagai AFKIR, jasanya tidak ditagih
+  rejectReason        String?   @map("reject_reason")
+  goodsReceiptItemId  String?   @map("goods_receipt_item_id") @db.Uuid
+
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Cascade)
+  tire              Tire              @relation(fields: [tireId], references: [id], onDelete: Restrict)
+  receiptItem       GoodsReceiptItem? @relation(fields: [goodsReceiptItemId], references: [id], onDelete: Restrict)
+
+  @@unique([purchaseOrderItemId, tireId])
+  @@index([tireId])
+  @@map("purchase_order_item_tires")
+}
+
+/// The supplier's bill for (part of) a PO. Matched to PO price × received quantity.
+model SupplierInvoice {
+  id               String                @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String                @map("purchase_order_id") @db.Uuid
+  supplierId       String                @map("supplier_id") @db.Uuid
+  invoiceNumber    String                @map("invoice_number")
+  /// Nomor Faktur Pajak (PPN masukan)
+  taxInvoiceNumber String?               @map("tax_invoice_number")
+  invoiceDate      DateTime              @map("invoice_date") @db.Date
+  /// As printed on the supplier's invoice; the PO term only pre-fills it
+  dueDate          DateTime              @map("due_date") @db.Date
+  totalAmount      Decimal               @map("total_amount") @db.Decimal(18, 2)
+  /// PO net price × received, not yet invoiced, at the time of recording
+  expectedAmount   Decimal               @map("expected_amount") @db.Decimal(18, 2)
+  paidAmount       Decimal               @default(0) @map("paid_amount") @db.Decimal(18, 2)
+  status           SupplierInvoiceStatus @default(UNPAID)
+  holdReason       String?               @map("hold_reason")
+  notes            String?
+  recordedByUserId String?               @map("recorded_by_user_id") @db.Uuid
+  recordedByName   String?               @map("recorded_by_name")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  purchaseOrder PurchaseOrder     @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier      Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  payments      SupplierPayment[]
+
+  @@unique([supplierId, invoiceNumber])
+  @@index([status, dueDate])
+  @@index([purchaseOrderId])
+  @@map("supplier_invoices")
+}
+
+/// A payment against one invoice; always with a proof attachment. Voided, never deleted.
+model SupplierPayment {
+  id               String        @id @default(uuid()) @db.Uuid
+  invoiceId        String        @map("invoice_id") @db.Uuid
+  paymentDate      DateTime      @map("payment_date") @db.Date
+  amount           Decimal       @db.Decimal(18, 2)
+  method           PaymentMethod
+  /// Bank / account / transfer reference, or who received the cash
+  reference        String?
+  notes            String?
+  recordedByUserId String?       @map("recorded_by_user_id") @db.Uuid
+  recordedByName   String?       @map("recorded_by_name")
+  voidedAt         DateTime?     @map("voided_at") @db.Timestamptz(3)
+  voidReason       String?       @map("void_reason")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  invoice SupplierInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@index([paymentDate])
+  @@map("supplier_payments")
 }

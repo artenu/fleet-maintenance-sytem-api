@@ -6,6 +6,7 @@ import { BAP_CHECKLIST } from './bap-checklist.js';
 import {
   allowedConditions,
   computeFitness,
+  mainDefectOf,
   type BatteryChecks,
 } from './bap-rules.js';
 
@@ -92,5 +93,22 @@ describe('BAP rules', () => {
       }).hasBatteryIssues,
     ).toBe(true);
     expect(computeFitness(allGood(), null).isFitForDispatch).toBe(false);
+  });
+
+  it('names the worst finding for the dashboard', () => {
+    expect(
+      mainDefectOf([{ itemLabel: 'Kaca Spion', condition: ItemCondition.B }]),
+    ).toBeNull();
+    expect(
+      mainDefectOf([
+        { itemLabel: 'Kaca Spion', condition: ItemCondition.RM },
+        { itemLabel: 'Lampu Rem', condition: ItemCondition.RB },
+      ]),
+    ).toBe('lampu rem rusak berat');
+    expect(
+      mainDefectOf([
+        { itemLabel: 'Segitiga Pengaman', condition: ItemCondition.H },
+      ]),
+    ).toBe('segitiga pengaman hilang');
   });
 });

@@ -34,6 +34,7 @@ import {
   MoveTireDto,
   RecordPunctureDto,
   ReplaceTireDto,
+  RequestTireSaleDto,
   UnmountTireDto,
   AttachTirePhotosDto,
 } from './dto/tire-actions.dto.js';
@@ -47,15 +48,19 @@ import {
   ListTiresQueryDto,
   TireActionResultDto,
   TireResponseDto,
+  TireStatusCountsDto,
+  TireStatusCountsQueryDto,
   UpdateTireDto,
 } from './dto/tire.dto.js';
 import {
   TIRE_AFKIR_ROLES,
+  TIRE_CREATE_ROLES,
   TIRE_DISPOSAL_ROLES,
   TIRE_INSPECTION_ROLES,
   TIRE_MASTER_ROLES,
   TIRE_OVERRIDE_ROLES,
   TIRE_PHOTO_ROLES,
+  TIRE_SALE_REQUEST_ROLES,
   TIRE_WORKSHOP_ROLES,
 } from './tire-access.js';
 import { AttachmentResponseDto } from '../attachments/dto/attachment.dto.js';
@@ -101,6 +106,19 @@ export class TiresController {
     return this.tires.list(query, user);
   }
 
+  @Get('status-counts')
+  @ResponseMessage('Jumlah ban per status berhasil diambil')
+  @ApiOperation({
+    summary:
+      'Jumlah ban per status siklus hidup (chip Historical Ban), dengan filter cari/merk/casing',
+  })
+  @ApiOkResponse({ type: TireStatusCountsDto })
+  statusCounts(
+    @Query() query: TireStatusCountsQueryDto,
+  ): Promise<TireStatusCountsDto> {
+    return this.tires.statusCounts(query);
+  }
+
   @Get(':id')
   @ResponseMessage('Data ban berhasil diambil')
   @ApiOperation({
@@ -129,10 +147,11 @@ export class TiresController {
   }
 
   @Post()
-  @Roles(...TIRE_MASTER_ROLES)
-  @ResponseMessage('Ban berhasil diterima di gudang')
+  @Roles(...TIRE_CREATE_ROLES)
+  @ResponseMessage('Ban berhasil didaftarkan')
   @ApiOperation({
-    summary: 'Terima ban baru ke gudang (harga hanya Admin/Finance)',
+    summary:
+      'Daftarkan ban lama secara manual (data awal, Admin). Ban baru masuk lewat PO: POST /goods-receipts',
   })
   @ApiCreatedResponse({ type: TireResponseDto })
   create(
@@ -268,6 +287,24 @@ export class TiresController {
     return this.operations.markAfkir(id, dto, actor, ip(req));
   }
 
+  @Post(':id/sale-request')
+  @HttpCode(HttpStatus.OK)
+  @Roles(...TIRE_SALE_REQUEST_ROLES)
+  @ResponseMessage('Ban diajukan untuk dijual')
+  @ApiOperation({
+    summary:
+      'Ajukan ban AFKIR di gudang untuk dijual; harga, pembeli & bukti dicatat Finance lewat dispose SOLD',
+  })
+  @ApiOkResponse({ type: TireActionResultDto })
+  requestSale(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RequestTireSaleDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<TireActionResultDto> {
+    return this.operations.requestSale(id, dto, actor, ip(req));
+  }
+
   @Post(':id/dispose')
   @HttpCode(HttpStatus.OK)
   @Roles(...TIRE_DISPOSAL_ROLES)
@@ -345,6 +382,7 @@ export class TiresController {
   @Get(':id/inspections')
   @ResponseMessage('Riwayat inspeksi berhasil diambil')
   @ApiOperation({ summary: 'Riwayat inspeksi ban (terbaru dulu)' })
+  @ApiOkResponse({ type: [TireInspectionResponseDto] })
   listInspections(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: PaginationQueryDto,

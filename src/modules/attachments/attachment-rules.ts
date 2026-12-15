@@ -47,6 +47,26 @@ export const CATEGORY_RULES: Record<AttachmentCategory, CategoryRule> = {
     mimeTypes: [...PHOTO, 'application/pdf'],
     label: 'Dokumen BAP',
   },
+  DELIVERY_ORDER_DOCUMENT: {
+    entityType: AttachmentEntityType.GOODS_RECEIPT,
+    mimeTypes: [...PHOTO, 'application/pdf'],
+    label: 'Foto / scan DO (surat jalan)',
+  },
+  SUPPLIER_INVOICE_DOCUMENT: {
+    entityType: AttachmentEntityType.SUPPLIER_INVOICE,
+    mimeTypes: [...PHOTO, 'application/pdf'],
+    label: 'Tagihan / Faktur Pajak supplier',
+  },
+  PAYMENT_PROOF: {
+    entityType: AttachmentEntityType.SUPPLIER_PAYMENT,
+    mimeTypes: [...PHOTO, 'application/pdf'],
+    label: 'Bukti pembayaran',
+  },
+  TIRE_SALE_PROOF: {
+    entityType: AttachmentEntityType.TIRE_EVENT,
+    mimeTypes: [...PHOTO, 'application/pdf'],
+    label: 'Bukti penjualan ban',
+  },
 };
 
 /** Detects JPEG / PNG / PDF from the first bytes; anything else is rejected. */

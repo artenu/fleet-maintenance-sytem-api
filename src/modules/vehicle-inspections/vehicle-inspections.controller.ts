@@ -24,6 +24,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { Paginated } from '../../common/responses/paginated.js';
+import { MECHANIC_DIVISION } from '../../common/access/roles.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import {
@@ -35,11 +36,7 @@ import {
 } from './dto/vehicle-inspection.dto.js';
 import { VehicleInspectionsService } from './vehicle-inspections.service.js';
 
-const BAP_WRITE_ROLES = [
-  UserRole.ADMIN,
-  UserRole.HEAD_MECHANIC,
-  UserRole.SURVEYOR,
-];
+const BAP_WRITE_ROLES = [UserRole.ADMIN, ...MECHANIC_DIVISION];
 /** Kepala Mekanik approves the BAP. */
 const BAP_APPROVE_ROLES = [UserRole.ADMIN, UserRole.HEAD_MECHANIC];
 

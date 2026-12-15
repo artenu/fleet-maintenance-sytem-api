@@ -23,12 +23,14 @@ import {
   AxleConfig,
   ContainerSize,
   ItemCondition,
+  SupplierCategory,
   TireDisposition,
   UserRole,
   VehicleStatus,
   WheelPosition,
 } from '../generated/prisma/enums.js';
 import { AttachmentsService } from '../modules/attachments/attachments.service.js';
+import { findSupplierByName } from '../modules/inventory/supplier-lookup.js';
 import { ChassisService } from '../modules/fleet/chassis.service.js';
 import { CouplingService } from '../modules/fleet/coupling.service.js';
 import { OdometerService } from '../modules/fleet/odometer.service.js';
@@ -41,6 +43,21 @@ import { PasswordService } from '../modules/users/password.service.js';
 import { BAP_CHECKLIST } from '../modules/vehicle-inspections/bap-checklist.js';
 import { VehicleInspectionsService } from '../modules/vehicle-inspections/vehicle-inspections.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+
+const DEMO_TIRE_SUPPLIERS: Array<{
+  name: string;
+  categories: SupplierCategory[];
+}> = [
+  {
+    name: 'PT Boxer (Karet Medan)',
+    categories: [SupplierCategory.TIRE, SupplierCategory.RETREAD],
+  },
+  { name: 'Toko Sumber Ban Jaya', categories: [SupplierCategory.TIRE] },
+  {
+    name: 'Distributor Bridgestone Cakung',
+    categories: [SupplierCategory.TIRE],
+  },
+];
 
 // ---------------------------------------------------------------- data file shape
 
@@ -293,7 +310,7 @@ async function seed(): Promise<void> {
   const warehouse = byRole(UserRole.WAREHOUSE_ADMIN);
   const finance = byRole(UserRole.FINANCE);
   const person = (name: string): AuthUser =>
-    byName.get(name) ?? byRole(UserRole.SURVEYOR);
+    byName.get(name) ?? byRole(UserRole.MECHANIC);
 
   // ---- chassis
   const chassisIds = new Map<string, string>();
@@ -304,6 +321,13 @@ async function seed(): Promise<void> {
     );
   }
   console.log(`✔ ${chassisIds.size} sasis`);
+
+  // ---- tire suppliers (tires link to them by name)
+  for (const supplier of DEMO_TIRE_SUPPLIERS) {
+    if (!(await findSupplierByName(prisma, supplier.name))) {
+      await prisma.supplier.create({ data: supplier });
+    }
+  }
 
   const receive = async (
     tire: DemoTire,

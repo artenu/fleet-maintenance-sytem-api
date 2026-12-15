@@ -181,6 +181,28 @@ export class DisposeTireDto {
   @IsString()
   @MaxLength(120)
   buyerName?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Wajib jika SOLD: ≥1 bukti penjualan (kwitansi / bukti transfer) kategori TIRE_SALE_PROOF (hasil POST /attachments)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @IsUUID('all', { each: true })
+  attachmentIds?: string[];
+}
+
+/** Gudang / mekanik: ban AFKIR ini siap dijual. Harga & bukti dicatat Finance. */
+export class RequestTireSaleDto {
+  @ApiPropertyOptional({ example: 'Casing masih utuh, laku sebagai ban bekas' })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(300)
+  note?: string;
 }
 
 export class MechanicOverrideDto {

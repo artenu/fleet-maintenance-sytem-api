@@ -29,8 +29,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
+import { OPERATIONAL_ROLES } from '../../common/access/roles.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { AttachmentCategory, UserRole } from '../../generated/prisma/enums.js';
+import { AttachmentCategory } from '../../generated/prisma/enums.js';
 import {
   ATTACHMENT_URL_TTL_SECONDS,
   AttachmentsService,
@@ -44,13 +45,7 @@ import {
 } from './dto/attachment.dto.js';
 
 /** Everyone who performs an action that needs evidence (all roles except VIEWER). */
-const UPLOAD_ROLES = [
-  UserRole.ADMIN,
-  UserRole.HEAD_MECHANIC,
-  UserRole.SURVEYOR,
-  UserRole.WAREHOUSE_ADMIN,
-  UserRole.FINANCE,
-];
+const UPLOAD_ROLES = OPERATIONAL_ROLES;
 
 @ApiTags('Attachments')
 @ApiBearerAuth()
@@ -70,7 +65,7 @@ export class AttachmentsController {
     summary:
       'Unggah 1 file (staged). Pakai id-nya di aksi terkait (attachmentIds); tidak dipakai dalam 24 jam → dihapus',
     description:
-      'Foto: JPG/PNG. BAP_DOCUMENT: JPG/PNG/PDF. Tipe dicek dari isi file. Maks. MAX_UPLOAD_MB (default 25 MB) → 413.',
+      'Foto: JPG/PNG. BAP_DOCUMENT, DELIVERY_ORDER_DOCUMENT, SUPPLIER_INVOICE_DOCUMENT, PAYMENT_PROOF, TIRE_SALE_PROOF: JPG/PNG/PDF. Tipe dicek dari isi file. Maks. MAX_UPLOAD_MB (default 25 MB) → 413.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

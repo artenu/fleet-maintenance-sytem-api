@@ -26,6 +26,7 @@ import { BAP_CHECKLIST } from '../vehicle-inspections/bap-checklist.js';
 import {
   auditStatus,
   complianceTier,
+  monthStatus,
   daysUntilDue,
   effectiveDue,
   endOfPeriod,
@@ -39,6 +40,7 @@ import type {
   AuditHistoryQueryDto,
   AuditSummaryDto,
   ComplianceItemDto,
+  ComplianceMonthDto,
   AuditBapDto,
   ExtendAuditDto,
   ListMonthlyAuditsQueryDto,
@@ -219,6 +221,23 @@ export class MonthlyAuditsService {
     });
   }
 
+  /** This month's audit per truck (rows are generated first), keyed by vehicle id. */
+  async currentByVehicle(): Promise<Map<string, MonthlyAuditResponseDto>> {
+    const period = this.currentPeriod();
+    await this.generate(period);
+    const rows = await this.prisma.monthlyAudit.findMany({
+      where: {
+        periodMonth: parseDateOnly(period),
+        vehicle: { deletedAt: null },
+      },
+      include: AUDIT_INCLUDE,
+    });
+    const today = this.today();
+    return new Map(
+      rows.map((row) => [row.vehicleId, this.toResponse(row, today)]),
+    );
+  }
+
   /** All months, newest first (history of which trucks were audited when). */
   async history(
     query: AuditHistoryQueryDto,
@@ -275,7 +294,7 @@ export class MonthlyAuditsService {
       rescheduledCount: count('RESCHEDULED'),
       completedCount: count('COMPLETED'),
       wellControlledCount: compliance.filter(
-        (c) => c.tier !== 'KURANG_TERKONTROL',
+        (c) => c.tier === 'TERKONTROL_BAIK' || c.tier === 'CUKUP_TERKONTROL',
       ).length,
     };
   }
@@ -330,7 +349,8 @@ export class MonthlyAuditsService {
           closed.length > 0
             ? Math.round((totalDelay / closed.length) * 10) / 10
             : 0,
-        tier: complianceTier(rate),
+        tier: closed.length > 0 ? complianceTier(rate) : null,
+        months: this.monthEntries(own, current, months, today),
         currentStatus: currentDates
           ? auditStatus(currentDates, today)
           : 'PENDING',
@@ -527,6 +547,28 @@ export class MonthlyAuditsService {
             }
           : {}),
       },
+    });
+  }
+
+  /** Strip status per bulan (lama → baru) untuk satu truk. */
+  private monthEntries(
+    own: MonthlyAudit[],
+    current: string,
+    count: number,
+    today: string,
+  ): ComplianceMonthDto[] {
+    return Array.from({ length: count }, (_, index) => {
+      const period = shiftPeriod(current, index - (count - 1));
+      const audit = own.find((a) => formatDateOnly(a.periodMonth) === period);
+      const dates = audit ? this.datesOf(audit) : null;
+      return {
+        period: period.slice(0, 7),
+        status: monthStatus(dates, today),
+        completedOn: dates?.completedOn ?? null,
+        effectiveDueDate: dates ? effectiveDue(dates) : null,
+        daysDelay: dates ? timeliness(dates, today).daysDelay : 0,
+        rescheduleCount: audit?.rescheduleCount ?? 0,
+      };
     });
   }
 

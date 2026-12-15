@@ -13,7 +13,10 @@ import { PasswordService } from './password.service.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { ListUsersQueryDto } from './dto/list-users-query.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
-import type { UserResponseDto } from './dto/user-response.dto.js';
+import type {
+  DivisionHeadDto,
+  UserResponseDto,
+} from './dto/user-response.dto.js';
 
 export interface LoginCandidate {
   id: string;
@@ -108,15 +111,40 @@ export class UsersService {
       }),
       this.prisma.user.count({ where }),
     ]);
-    return new Paginated(users.map(toUserResponse), {
+    const activity = await this.auditLogs.lastActivityByUser(
+      users.map((user) => user.id),
+    );
+    const rows = users.map((user) =>
+      toUserResponse(user, activity.get(user.id) ?? null),
+    );
+    return new Paginated(rows, {
       page: query.page,
       limit: query.limit,
       total,
     });
   }
 
+  /** Who decides per division right now; a division without a head is missing. */
+  async activeHeads(): Promise<DivisionHeadDto[]> {
+    return this.prisma.user.findMany({
+      where: {
+        role: {
+          in: [
+            UserRole.FINANCE_HEAD,
+            UserRole.HEAD_MECHANIC,
+            UserRole.WAREHOUSE_HEAD,
+          ],
+        },
+        status: UserStatus.ACTIVE,
+        ...notDeleted,
+      },
+      select: { role: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   async findOne(id: string): Promise<UserResponseDto> {
-    return toUserResponse(await this.getOrThrow(id));
+    return this.withActivity(await this.getOrThrow(id));
   }
 
   async create(
@@ -154,10 +182,15 @@ export class UsersService {
     actor: AuthUser,
     ip: string | null,
   ): Promise<UserResponseDto> {
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const { updated, changes } = await this.prisma.$transaction(async (tx) => {
       const current = await tx.user.findFirst({ where: { id, ...notDeleted } });
       if (!current) {
         throw new NotFoundException('Pengguna tidak ditemukan');
+      }
+      if (id === actor.id && dto.role && dto.role !== current.role) {
+        throw new ConflictException(
+          'Anda tidak dapat mengubah role akun sendiri; minta Admin lain',
+        );
       }
       const demotesAdmin =
         current.role === UserRole.ADMIN &&
@@ -166,34 +199,30 @@ export class UsersService {
       if (demotesAdmin) {
         await this.assertAnotherActiveAdmin(tx, id);
       }
-      return tx.user.update({
-        where: { id },
-        data: {
-          name: dto.name,
-          role: dto.role,
-          nik: dto.nik,
-          poolLocation: dto.poolLocation,
-        },
+      const next = {
+        name: dto.name,
+        email: dto.email,
+        role: dto.role,
+        // an emptied field is stored as "not filled in"
+        nik: dto.nik === '' ? null : dto.nik,
+        poolLocation: dto.poolLocation === '' ? null : dto.poolLocation,
+      };
+      return {
+        updated: await tx.user.update({ where: { id }, data: next }),
+        changes: changedFields(current, next),
+      };
+    });
+    if (Object.keys(changes).length > 0) {
+      await this.auditLogs.record({
+        action: 'user.update',
+        actor,
+        targetType: 'user',
+        targetId: id,
+        metadata: { changes },
+        ipAddress: ip,
       });
-    });
-    await this.auditLogs.record({
-      action: 'user.update',
-      actor,
-      targetType: 'user',
-      targetId: id,
-      metadata: {
-        changes: Object.fromEntries(
-          Object.entries({
-            name: dto.name,
-            role: dto.role,
-            nik: dto.nik,
-            poolLocation: dto.poolLocation,
-          }).filter(([, value]) => value !== undefined),
-        ),
-      },
-      ipAddress: ip,
-    });
-    return toUserResponse(updated);
+    }
+    return this.withActivity(updated);
   }
 
   async setStatus(
@@ -225,7 +254,7 @@ export class UsersService {
       targetId: id,
       ipAddress: ip,
     });
-    return toUserResponse(updated);
+    return this.withActivity(updated);
   }
 
   async getOrThrow(id: string): Promise<User> {
@@ -236,6 +265,11 @@ export class UsersService {
       throw new NotFoundException('Pengguna tidak ditemukan');
     }
     return user;
+  }
+
+  private async withActivity(user: User): Promise<UserResponseDto> {
+    const activity = await this.auditLogs.lastActivityByUser([user.id]);
+    return toUserResponse(user, activity.get(user.id) ?? null);
   }
 
   /** Never leave the system without an active admin. */
@@ -257,7 +291,31 @@ export class UsersService {
   }
 }
 
-export function toUserResponse(user: User): UserResponseDto {
+type ProfileFields = Pick<
+  User,
+  'name' | 'email' | 'role' | 'nik' | 'poolLocation'
+>;
+
+/** Only what really changed, with the old and new value, for the activity log. */
+function changedFields(
+  current: ProfileFields,
+  next: Partial<ProfileFields>,
+): Record<string, { from: string | null; to: string | null }> {
+  const keys = Object.keys(next) as (keyof ProfileFields)[];
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const to = next[key];
+      return to === undefined || to === current[key]
+        ? []
+        : [[key, { from: current[key], to }]];
+    }),
+  );
+}
+
+export function toUserResponse(
+  user: User,
+  lastActivityAt: Date | null = null,
+): UserResponseDto {
   return {
     id: user.id,
     name: user.name,
@@ -267,6 +325,7 @@ export function toUserResponse(user: User): UserResponseDto {
     status: user.status,
     poolLocation: user.poolLocation,
     lastLoginAt: user.lastLoginAt,
+    lastActivityAt,
     createdAt: user.createdAt,
   };
 }

@@ -9,5 +9,6 @@ import { VehicleInspectionsService } from './vehicle-inspections.service.js';
   imports: [FleetModule, MonthlyAuditsModule, AttachmentsModule],
   controllers: [VehicleInspectionsController],
   providers: [VehicleInspectionsService],
+  exports: [VehicleInspectionsService],
 })
 export class VehicleInspectionsModule {}

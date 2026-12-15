@@ -48,4 +48,32 @@ export class ChassisOdometerService {
     }
     return total;
   }
+
+  /** Virtual odometer at a moment in the past: only the distance towed up to `asOf`. */
+  async kmAt(
+    chassisId: string,
+    asOf: Date,
+    db: Db = this.prisma,
+  ): Promise<number> {
+    const assignments = await db.chassisAssignment.findMany({
+      where: { chassisId, hookedAt: { lte: asOf } },
+      select: {
+        vehicleId: true,
+        hookOdometerKm: true,
+        dropOdometerKm: true,
+        droppedAt: true,
+      },
+    });
+    let total = 0;
+    for (const a of assignments) {
+      const droppedBefore = a.droppedAt !== null && a.droppedAt <= asOf;
+      const end = droppedBefore
+        ? a.dropOdometerKm
+        : await this.odometer.kmAt(a.vehicleId, asOf, db);
+      if (a.hookOdometerKm !== null && end !== null) {
+        total += Math.max(0, end - a.hookOdometerKm);
+      }
+    }
+    return total;
+  }
 }

@@ -12,6 +12,10 @@ import {
   TireDisposition,
   TireLocationType,
 } from '../../generated/prisma/enums.js';
+import {
+  AWAITING_GOODS,
+  OPEN_ORDER,
+} from '../purchasing/rules/purchase-rules.js';
 import { formatDateOnly } from '../../common/utils/date.js';
 import type { AttachmentResponseDto } from '../attachments/dto/attachment.dto.js';
 import type { TireBrandResponseDto } from './dto/tire-brand.dto.js';
@@ -19,6 +23,7 @@ import type { TireEventResponseDto } from './dto/tire-history.dto.js';
 import type { TireInspectionResponseDto } from './dto/tire-inspection.dto.js';
 import type {
   LifecycleStatus,
+  RetreadOrderRefDto,
   TireEvaluationDto,
   TireResponseDto,
   UnitRefDto,
@@ -35,13 +40,46 @@ export const TIRE_INCLUDE = {
   brand: true,
   currentVehicle: true,
   currentChassis: true,
-} as const;
+  retreadLines: {
+    where: {
+      returnedAt: null,
+      purchaseOrderItem: {
+        purchaseOrder: { deletedAt: null, status: { in: OPEN_ORDER } },
+      },
+    },
+    select: {
+      purchaseOrderItem: {
+        select: {
+          purchaseOrder: {
+            select: {
+              id: true,
+              poNumber: true,
+              status: true,
+              supplier: { select: { name: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.TireInclude;
 
-export type TireRecord = Tire & {
-  brand: TireBrand;
-  currentVehicle: Vehicle | null;
-  currentChassis: Chassis | null;
-};
+export type TireRecord = Prisma.TireGetPayload<{
+  include: typeof TIRE_INCLUDE;
+}>;
+
+/** The open retread PO this tire is on; approved = the vendor has the tire. */
+function retreadOrderOf(tire: TireRecord): RetreadOrderRefDto | null {
+  const order = tire.retreadLines[0]?.purchaseOrderItem.purchaseOrder;
+  return order
+    ? {
+        id: order.id,
+        poNumber: order.poNumber,
+        supplierName: order.supplier.name,
+        isAtVendor: AWAITING_GOODS.includes(order.status),
+      }
+    : null;
+}
 
 const money = (
   value: Prisma.Decimal | null,
@@ -149,6 +187,7 @@ export function toTireResponse(
     retreadStatus: tire.retreadStatus,
     locationType: tire.locationType,
     lifecycleStatus: lifecycleStatusOf(tire),
+    retreadOrder: retreadOrderOf(tire),
     currentVehicle: vehicleRef(tire.currentVehicle),
     currentChassis: chassisRef(tire.currentChassis),
     currentPosition: tire.currentPosition,
@@ -176,6 +215,9 @@ export function toTireResponse(
     disposalReason: tire.disposalReason,
     salePrice: money(tire.salePrice, options.showPrices),
     buyerName: tire.buyerName,
+    saleRequestedAt: tire.saleRequestedAt,
+    saleRequestedByName: tire.saleRequestedByName,
+    saleRequestNote: tire.saleRequestNote,
     createdAt: tire.createdAt,
     updatedAt: tire.updatedAt,
   };

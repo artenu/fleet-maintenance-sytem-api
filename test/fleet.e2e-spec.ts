@@ -23,10 +23,15 @@ const MECHANIC = {
   password: 'Mekanik-Password-123',
   role: UserRole.HEAD_MECHANIC,
 };
+const VIEWER = {
+  email: 'direktur@fleet.test',
+  password: 'Direktur-Password-123',
+  role: UserRole.VIEWER,
+};
 const SURVEYOR = {
   email: 'surveyor@fleet.test',
   password: 'Surveyor-Password-123',
-  role: UserRole.SURVEYOR,
+  role: UserRole.MECHANIC,
 };
 
 describe('Fleet: vehicles, chassis, Drop & Hook, odometer (e2e)', () => {
@@ -35,6 +40,7 @@ describe('Fleet: vehicles, chassis, Drop & Hook, odometer (e2e)', () => {
   let admin: string;
   let mechanic: string;
   let surveyor: string;
+  let viewer: string;
 
   const tokenFor = async (user: {
     email: string;
@@ -76,9 +82,11 @@ describe('Fleet: vehicles, chassis, Drop & Hook, odometer (e2e)', () => {
     await createUser(ctx, ADMIN);
     await createUser(ctx, MECHANIC);
     await createUser(ctx, SURVEYOR);
+    await createUser(ctx, VIEWER);
     admin = await tokenFor(ADMIN);
     mechanic = await tokenFor(MECHANIC);
     surveyor = await tokenFor(SURVEYOR);
+    viewer = await tokenFor(VIEWER);
   });
 
   afterAll(async () => {
@@ -204,10 +212,10 @@ describe('Fleet: vehicles, chassis, Drop & Hook, odometer (e2e)', () => {
         .set('Authorization', mechanic)
         .send({ chassisId: spare.id })
         .expect(409);
-      // surveyor may not hook
+      // management may not hook
       await http
         .post(`/api/v1/vehicles/${other.id}/hook`)
-        .set('Authorization', surveyor)
+        .set('Authorization', viewer)
         .send({ chassisId: spare.id })
         .expect(403);
 

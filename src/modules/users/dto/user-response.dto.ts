@@ -31,6 +31,22 @@ export class UserResponseDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   lastLoginAt: Date | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Aktivitas terakhir di log',
+  })
+  lastActivityAt: Date | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;
+}
+
+export class DivisionHeadDto {
+  @ApiProperty({ enum: UserRole, enumName: 'UserRole' })
+  role: UserRole;
+
+  @ApiProperty({ example: 'Heny' })
+  name: string;
 }

@@ -1,7 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
+import { toStringList, trimString } from '../../../common/utils/transforms.js';
 import {
   RetreadStatus,
   TireDisposition,
@@ -17,6 +25,29 @@ export class ListTireEventsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(TireEventType)
   eventType?: TireEventType;
+
+  @ApiPropertyOptional({
+    enum: TireEventType,
+    enumName: 'TireEventType',
+    isArray: true,
+    description:
+      'Beberapa jenis sekaligus, dipisah koma (mis. INSTALLED,REMOVED). Digabung dengan eventType jika keduanya diisi',
+    example: 'ROTATED,TRANSFERRED',
+  })
+  @IsOptional()
+  @Transform(toStringList)
+  @IsEnum(TireEventType, { each: true })
+  eventTypes?: TireEventType[];
+
+  @ApiPropertyOptional({
+    description: 'Cari nomor seri ban, kode truk, atau nopol saat kejadian',
+    example: 'TRK-005',
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

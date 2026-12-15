@@ -25,6 +25,7 @@ import {
   BrandTier,
   RetreadStatus,
   TireDisposition,
+  TireEventType,
   TireHealthStatus,
   TireLocationType,
   WheelPosition,
@@ -40,6 +41,9 @@ export const LIFECYCLE_STATUSES = [
   'DISPOSED_SOLD',
 ] as const;
 export type LifecycleStatus = (typeof LIFECYCLE_STATUSES)[number];
+
+export const TIRE_SORTS = ['serial', 'recent'] as const;
+export type TireSort = (typeof TIRE_SORTS)[number];
 
 const MAX_YEAR = new Date().getFullYear() + 1;
 
@@ -171,7 +175,24 @@ export class ListTiresQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   chassisId?: string;
+
+  @ApiPropertyOptional({
+    enum: TIRE_SORTS,
+    default: 'serial',
+    description:
+      'serial = nomor seri A–Z; recent = terakhir berubah dulu (Historical Ban)',
+  })
+  @IsOptional()
+  @IsIn(TIRE_SORTS)
+  sort: TireSort = 'serial';
 }
+
+/** Filter yang sama dengan daftar ban, tanpa status (untuk menghitung chip status). */
+export class TireStatusCountsQueryDto extends PickType(ListTiresQueryDto, [
+  'search',
+  'brandId',
+  'retreadStatus',
+] as const) {}
 
 // ---------------------------------------------------------------- responses
 
@@ -235,6 +256,17 @@ export class TireOverrideDto {
   @ApiProperty({ type: String, format: 'date-time' }) at: Date;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) byUserId:
     string | null;
+}
+
+export class RetreadOrderRefDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: 'PO-202612-0007' }) poNumber: string;
+  @ApiProperty({ example: 'PT Boxer' }) supplierName: string;
+  @ApiProperty({
+    description:
+      'true = PO sudah disetujui, ban di vendor; false = PO belum disetujui, ban masih di pool',
+  })
+  isAtVendor: boolean;
 }
 
 export class TireResponseDto {
@@ -318,12 +350,72 @@ export class TireResponseDto {
   })
   salePrice: string | null;
   @ApiProperty({ nullable: true, type: String }) buyerName: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Ban AFKIR diajukan gudang / mekanik untuk dijual',
+  })
+  saleRequestedAt: Date | null;
+  @ApiProperty({ nullable: true, type: String })
+  saleRequestedByName: string | null;
+  @ApiProperty({ nullable: true, type: String }) saleRequestNote: string | null;
+  @ApiProperty({
+    type: RetreadOrderRefDto,
+    nullable: true,
+    description: 'PO vulkanisir yang masih berjalan untuk ban ini',
+  })
+  retreadOrder: RetreadOrderRefDto | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt: Date;
+  @ApiPropertyOptional({
+    type: () => TireLastEventDto,
+    nullable: true,
+    description:
+      'Perubahan terakhir selain inspeksi rutin (hanya di daftar ban; null = belum ada)',
+  })
+  lastEvent?: TireLastEventDto | null;
 }
 
 /** Response of every tire action: the tire after the action + non-blocking warnings. */
 export class TireActionResultDto {
   @ApiProperty({ type: TireResponseDto }) tire: TireResponseDto;
   @ApiProperty({ type: [String] }) warnings: string[];
+}
+
+export class TireLastEventDto {
+  @ApiProperty({ enum: TireEventType, enumName: 'TireEventType' })
+  eventType: TireEventType;
+  @ApiProperty({ example: '2026-12-01' }) eventDate: string;
+  @ApiProperty({
+    enum: WheelPosition,
+    enumName: 'WheelPosition',
+    nullable: true,
+  })
+  fromPosition: WheelPosition | null;
+  @ApiProperty({
+    enum: WheelPosition,
+    enumName: 'WheelPosition',
+    nullable: true,
+  })
+  toPosition: WheelPosition | null;
+  @ApiProperty({
+    enum: TireLocationType,
+    enumName: 'TireLocationType',
+    nullable: true,
+  })
+  toLocationType: TireLocationType | null;
+  @ApiProperty({ nullable: true, type: String }) unitCodeSnapshot:
+    string | null;
+  @ApiProperty({ nullable: true, type: Number }) physicalPercent: number | null;
+}
+
+export class TireStatusCountsDto {
+  @ApiProperty() total: number;
+  @ApiProperty() MOUNTED: number;
+  @ApiProperty() WAREHOUSE: number;
+  @ApiProperty() RETREAD: number;
+  @ApiProperty() PENDING_DISPOSAL: number;
+  @ApiProperty() DISPOSED_SCRAPPED: number;
+  @ApiProperty() DISPOSED_SOLD: number;
 }

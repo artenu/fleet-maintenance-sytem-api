@@ -17,7 +17,7 @@ const ADMIN = {
 const SURVEYOR = {
   email: 'surveyor@test.local',
   password: 'Surveyor-Password-123',
-  role: UserRole.SURVEYOR,
+  role: UserRole.MECHANIC,
 };
 
 describe('Auth & Users (e2e)', () => {
@@ -203,6 +203,46 @@ describe('Auth & Users (e2e)', () => {
         .post(`/api/v1/users/${admin.body.data.user.id}/deactivate`)
         .set('Authorization', `Bearer ${admin.body.data.accessToken}`)
         .expect(409);
+    });
+
+    it('admin cannot change their own role (409); lists show the last activity', async () => {
+      const admin = await login(ADMIN.email, ADMIN.password).expect(200);
+      const auth = `Bearer ${admin.body.data.accessToken}`;
+      const adminId = admin.body.data.user.id as string;
+      await http
+        .patch(`/api/v1/users/${adminId}`)
+        .set('Authorization', auth)
+        .send({ role: 'VIEWER' })
+        .expect(409);
+      const list = await http
+        .get('/api/v1/users?limit=100')
+        .set('Authorization', auth)
+        .expect(200);
+      const me = (
+        list.body.data as { id: string; lastActivityAt: string | null }[]
+      ).find((user) => user.id === adminId);
+      expect(me?.lastActivityAt).toEqual(expect.any(String));
+
+      // the log keeps only what changed, with the old value
+      await http
+        .patch(`/api/v1/users/${surveyorId}`)
+        .set('Authorization', auth)
+        .send({ role: 'MECHANIC', poolLocation: 'Pool Cakung', nik: '' })
+        .expect(200);
+      const logs = await http
+        .get('/api/v1/audit-logs?module=USER&limit=1')
+        .set('Authorization', auth)
+        .expect(200);
+      expect(logs.body.data[0]).toMatchObject({
+        action: 'user.update',
+        actorRole: 'ADMIN',
+        metadata: {
+          changes: { poolLocation: { from: null, to: 'Pool Cakung' } },
+        },
+      });
+      expect(Object.keys(logs.body.data[0].metadata.changes)).toEqual([
+        'poolLocation',
+      ]);
     });
 
     it('deactivation locks the user out immediately, even with a valid access token', async () => {

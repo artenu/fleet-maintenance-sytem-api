@@ -108,3 +108,36 @@ export function computeFitness(
     hasBatteryIssues,
   };
 }
+
+const DEFECT_LABELS: Partial<Record<ItemCondition, string>> = {
+  [ItemCondition.RB]: 'rusak berat',
+  [ItemCondition.RM]: 'rusak ringan',
+  [ItemCondition.R]: 'rusak',
+  [ItemCondition.H]: 'hilang',
+  [ItemCondition.T]: 'tidak ada',
+};
+
+/** Worst first: heavy damage / missing blocks dispatch more than light damage. */
+const DEFECT_ORDER: ItemCondition[] = [
+  ItemCondition.RB,
+  ItemCondition.H,
+  ItemCondition.T,
+  ItemCondition.RM,
+  ItemCondition.R,
+];
+
+/**
+ * The single most important finding of a BAP, in plain words for the dashboard
+ * ("lampu rem rusak berat"); null when every item is good.
+ */
+export function mainDefectOf(
+  items: Array<{ itemLabel: string; condition: ItemCondition }>,
+): string | null {
+  for (const condition of DEFECT_ORDER) {
+    const item = items.find((i) => i.condition === condition);
+    if (item) {
+      return `${item.itemLabel.toLowerCase()} ${DEFECT_LABELS[condition]}`;
+    }
+  }
+  return null;
+}

@@ -3,6 +3,7 @@ import {
   complianceTier,
   endOfPeriod,
   extendedDueDate,
+  monthStatus,
   periodOf,
   shiftPeriod,
   timeliness,
@@ -75,5 +76,34 @@ describe('monthly audit rules', () => {
     expect(complianceTier(80)).toBe('TERKONTROL_BAIK');
     expect(complianceTier(50)).toBe('CUKUP_TERKONTROL');
     expect(complianceTier(49)).toBe('KURANG_TERKONTROL');
+  });
+
+  it('classifies one month for the compliance strip', () => {
+    const today = '2027-01-10';
+    expect(monthStatus(null, today)).toBe('NO_DATA');
+    expect(monthStatus(audit({ completedOn: '2026-12-20' }), today)).toBe(
+      'ON_TIME',
+    );
+    expect(monthStatus(audit({ completedOn: '2027-01-03' }), today)).toBe(
+      'LATE',
+    );
+    expect(
+      monthStatus(
+        audit({
+          rescheduledTo: '2027-01-07',
+          rescheduleCount: 1,
+          completedOn: '2027-01-05',
+        }),
+        today,
+      ),
+    ).toBe('DISPENSED');
+    expect(monthStatus(audit(), today)).toBe('MISSED');
+    expect(monthStatus(audit(), '2026-12-15')).toBe('CURRENT');
+    expect(
+      monthStatus(
+        audit({ rescheduledTo: '2027-01-15', rescheduleCount: 1 }),
+        today,
+      ),
+    ).toBe('CURRENT');
   });
 });

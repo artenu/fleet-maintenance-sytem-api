@@ -41,3 +41,21 @@ export function todayInTimeZone(
     day: '2-digit',
   }).format(now);
 }
+
+/** Moment a calendar day starts in the business time zone: 2026-12-15 in Jakarta → 2026-12-14T17:00Z. */
+export function startOfDayInTimeZone(date: string, timeZone: string): Date {
+  const utcMidnight = parseDateOnly(date);
+  const localWallClock = new Date(
+    `${utcMidnight.toLocaleString('sv-SE', { timeZone }).replace(' ', 'T')}.000Z`,
+  );
+  const offsetMs = localWallClock.getTime() - utcMidnight.getTime();
+  return new Date(utcMidnight.getTime() - offsetMs);
+}
+
+/**
+ * Moment to use when a business date needs "the odometer on that day": now for today,
+ * otherwise the end of that day in UTC (close enough: KM is compared per day, not per hour).
+ */
+export function endOfDateOrNow(date: string, today: string): Date {
+  return date >= today ? new Date() : new Date(`${date}T23:59:59.999Z`);
+}

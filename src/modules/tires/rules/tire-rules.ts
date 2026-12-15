@@ -391,6 +391,30 @@ export function evaluateTire(input: HealthInput): HealthEvaluation {
   };
 }
 
+/** May this tire go to the retreader (retread PO)? Returns the reason why not, or null. */
+export function retreadSendBlockReason(tire: {
+  serialNumber: string;
+  locationType: TireLocationType;
+  retreadStatus: RetreadStatus;
+  firstInstalledAt: Date | null;
+  punctureByCycle: unknown;
+}): string | null {
+  if (tire.locationType === TireLocationType.RETREAD) {
+    return null;
+  }
+  if (tire.locationType !== TireLocationType.WAREHOUSE) {
+    return `Ban ${tire.serialNumber} harus di gudang atau sudah dilepas untuk vulkanisir`;
+  }
+  if (tire.retreadStatus === RetreadStatus.R0 && !tire.firstInstalledAt) {
+    return `Ban ${tire.serialNumber} masih baru dan belum pernah dipakai, tidak perlu divulkanisir`;
+  }
+  return retreadBlockReason({
+    serialNumber: tire.serialNumber,
+    retreadStatus: tire.retreadStatus,
+    punctures: normalizePunctures(tire.punctureByCycle),
+  });
+}
+
 /** Retreading is refused at R3/AFKIR or after 3 punctures. Returns the reason, or null. */
 export function retreadBlockReason(tire: {
   serialNumber: string;

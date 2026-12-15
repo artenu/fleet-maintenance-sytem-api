@@ -42,6 +42,23 @@ export class OdometerService {
   }
 
   /**
+   * Odometer at a moment in the past (or now): the last reading at or before `asOf`.
+   * null = nothing recorded yet, unlike latestKm's 0.
+   */
+  async kmAt(
+    vehicleId: string,
+    asOf: Date = new Date(),
+    db: Pick<Prisma.TransactionClient, 'odometerReading'> = this.prisma,
+  ): Promise<number | null> {
+    const reading = await db.odometerReading.findFirst({
+      where: { vehicleId, readAt: { lte: asOf } },
+      orderBy: [{ readAt: 'desc' }, { createdAt: 'desc' }],
+      select: { readingKm: true },
+    });
+    return reading?.readingKm ?? null;
+  }
+
+  /**
    * Records a reading taken during another workflow (e.g. a tire inspection) only if it
    * moves the odometer forward; an older or equal value is ignored, never an error.
    */

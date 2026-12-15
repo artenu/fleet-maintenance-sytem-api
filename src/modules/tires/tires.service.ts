@@ -18,6 +18,7 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import { formatDateOnly, parseDateOnly } from '../../common/utils/date.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import type { AttachmentResponseDto } from '../attachments/dto/attachment.dto.js';
+import { ensureTireItem } from '../inventory/tire-items.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import type { AttachTirePhotosDto } from './dto/tire-actions.dto.js';
 import type {
@@ -25,13 +26,18 @@ import type {
   TireEventResponseDto,
   TireLifecycleResponseDto,
 } from './dto/tire-history.dto.js';
-import type {
-  CreateTireDto,
-  ListTiresQueryDto,
-  TireResponseDto,
-  UpdateTireDto,
+import {
+  LIFECYCLE_STATUSES,
+  type CreateTireDto,
+  type ListTiresQueryDto,
+  type TireLastEventDto,
+  type TireResponseDto,
+  type TireStatusCountsDto,
+  type TireStatusCountsQueryDto,
+  type UpdateTireDto,
 } from './dto/tire.dto.js';
-import { canSeePrices } from './tire-access.js';
+import { canSeePrices, canWritePrices } from './tire-access.js';
+import { findSupplierByName } from '../inventory/supplier-lookup.js';
 import { TireEngineService } from './tire-engine.service.js';
 import {
   TIRE_INCLUDE,
@@ -67,34 +73,97 @@ export class TiresService {
     user: AuthUser,
   ): Promise<Paginated<TireResponseDto>> {
     const where: Prisma.TireWhereInput = {
-      ...notDeleted,
-      ...this.statusFilter(query.status),
-      ...(query.retreadStatus ? { retreadStatus: query.retreadStatus } : {}),
-      ...(query.brandId ? { brandId: query.brandId } : {}),
-      ...(query.vehicleId ? { currentVehicleId: query.vehicleId } : {}),
-      ...(query.chassisId ? { currentChassisId: query.chassisId } : {}),
-      ...(query.search
-        ? { serialNumber: { contains: query.search, mode: 'insensitive' } }
-        : {}),
+      AND: [
+        this.baseFilter(query),
+        this.statusFilter(query.status),
+        {
+          ...(query.vehicleId ? { currentVehicleId: query.vehicleId } : {}),
+          ...(query.chassisId ? { currentChassisId: query.chassisId } : {}),
+        },
+      ],
     };
+    const orderBy: Prisma.TireOrderByWithRelationInput[] =
+      query.sort === 'recent'
+        ? [{ updatedAt: 'desc' }, { serialNumber: 'asc' }]
+        : [{ serialNumber: 'asc' }];
     const [tires, total] = await this.prisma.$transaction([
       this.prisma.tire.findMany({
         where,
         include: TIRE_INCLUDE,
-        orderBy: { serialNumber: 'asc' },
+        orderBy,
         skip: query.skip,
         take: query.limit,
       }),
       this.prisma.tire.count({ where }),
     ]);
+    const lastEvents = await this.lastEventsFor(tires.map((tire) => tire.id));
     const items = await Promise.all(
-      tires.map((tire) => this.engine.toResponse(tire, user)),
+      tires.map(async (tire) => {
+        const response = await this.engine.toResponse(tire, user);
+        response.lastEvent = lastEvents.get(tire.id) ?? null;
+        return response;
+      }),
     );
     return new Paginated(items, {
       page: query.page,
       limit: query.limit,
       total,
     });
+  }
+
+  /** Jumlah ban per status siklus hidup (chip filter Historical Ban). */
+  async statusCounts(
+    query: TireStatusCountsQueryDto,
+  ): Promise<TireStatusCountsDto> {
+    const base = this.baseFilter(query);
+    const counts = await this.prisma.$transaction(
+      LIFECYCLE_STATUSES.map((status) =>
+        this.prisma.tire.count({
+          where: { AND: [base, this.statusFilter(status)] },
+        }),
+      ),
+    );
+    const byStatus = Object.fromEntries(
+      LIFECYCLE_STATUSES.map((status, index) => [status, counts[index]]),
+    ) as Record<(typeof LIFECYCLE_STATUSES)[number], number>;
+    return {
+      total: counts.reduce((sum, count) => sum + count, 0),
+      ...byStatus,
+    };
+  }
+
+  /** Event terakhir per ban, selain inspeksi rutin (satu query untuk satu halaman). */
+  private async lastEventsFor(
+    tireIds: string[],
+  ): Promise<Map<string, TireLastEventDto>> {
+    if (tireIds.length === 0) {
+      return new Map();
+    }
+    const events = await this.prisma.tireEvent.findMany({
+      where: {
+        tireId: { in: tireIds },
+        eventType: { not: TireEventType.INSPECTED },
+      },
+      orderBy: [{ eventDate: 'desc' }, { createdAt: 'desc' }],
+      distinct: ['tireId'],
+    });
+    return new Map(
+      events.map((event) => [
+        event.tireId,
+        {
+          eventType: event.eventType,
+          eventDate: formatDateOnly(event.eventDate),
+          fromPosition: event.fromPosition,
+          toPosition: event.toPosition,
+          toLocationType: event.toLocationType,
+          unitCodeSnapshot: event.unitCodeSnapshot,
+          physicalPercent:
+            event.physicalPercent === null
+              ? null
+              : Number(event.physicalPercent),
+        },
+      ]),
+    );
   }
 
   async findOne(id: string, user: AuthUser): Promise<TireResponseDto> {
@@ -161,17 +230,33 @@ export class TiresService {
     query: ListTireEventsQueryDto,
     user: AuthUser,
   ): Promise<Paginated<TireEventResponseDto>> {
+    const eventTypes = [
+      ...(query.eventType ? [query.eventType] : []),
+      ...(query.eventTypes ?? []),
+    ];
+    const and: Prisma.TireEventWhereInput[] = [];
+    if (query.vehicleId) {
+      and.push({
+        OR: [
+          { fromVehicleId: query.vehicleId },
+          { toVehicleId: query.vehicleId },
+        ],
+      });
+    }
+    if (query.search) {
+      const contains = { contains: query.search, mode: 'insensitive' as const };
+      and.push({
+        OR: [
+          { tire: { serialNumber: contains } },
+          { unitCodeSnapshot: contains },
+          { plateNumberSnapshot: contains },
+        ],
+      });
+    }
     const where: Prisma.TireEventWhereInput = {
-      ...(query.eventType ? { eventType: query.eventType } : {}),
+      ...(eventTypes.length > 0 ? { eventType: { in: eventTypes } } : {}),
       ...(query.tireId ? { tireId: query.tireId } : {}),
-      ...(query.vehicleId
-        ? {
-            OR: [
-              { fromVehicleId: query.vehicleId },
-              { toVehicleId: query.vehicleId },
-            ],
-          }
-        : {}),
+      ...(and.length > 0 ? { AND: and } : {}),
       ...(query.from || query.to
         ? {
             eventDate: {
@@ -262,6 +347,7 @@ export class TiresService {
         warehouseEntryDate,
         firstInstalledAt: null,
       };
+      const supplier = await findSupplierByName(tx, dto.supplierName);
       const created = await tx.tire.create({
         data: {
           serialNumber: dto.serialNumber,
@@ -273,7 +359,8 @@ export class TiresService {
             ? parseDateOnly(dto.purchaseDate)
             : undefined,
           purchasePrice: dto.purchasePrice,
-          supplierName: dto.supplierName,
+          supplierName: supplier?.name ?? dto.supplierName,
+          supplierId: supplier?.id,
           ...base,
           expiryDate: this.engine.expiryDateFor(base),
         },
@@ -293,6 +380,14 @@ export class TiresService {
         toLocationType: TireLocationType.WAREHOUSE,
         retreadStatusAfter: retreadStatus,
       });
+      if (retreadStatus === RetreadStatus.R0) {
+        // the warehouse can order this type on a PO right away
+        await ensureTireItem(tx, {
+          brandId: created.brandId,
+          size: created.size,
+          treadPattern: created.treadPattern,
+        });
+      }
       return tx.tire.findUniqueOrThrow({
         where: { id: created.id },
         include: TIRE_INCLUDE,
@@ -326,6 +421,7 @@ export class TiresService {
         throw new NotFoundException('Merk ban tidak ditemukan');
       }
     }
+    const supplier = await findSupplierByName(this.prisma, dto.supplierName);
     const tire = await this.prisma.tire.update({
       where: { id },
       data: {
@@ -339,7 +435,9 @@ export class TiresService {
             ? undefined
             : parseDateOnly(dto.purchaseDate),
         purchasePrice: dto.purchasePrice,
-        supplierName: dto.supplierName,
+        supplierName: supplier?.name ?? dto.supplierName,
+        supplierId:
+          dto.supplierName === undefined ? undefined : (supplier?.id ?? null),
       },
       include: TIRE_INCLUDE,
     });
@@ -362,11 +460,25 @@ export class TiresService {
     price: string | undefined,
     actor: AuthUser,
   ): void {
-    if (price !== undefined && !canSeePrices(actor)) {
+    if (price !== undefined && !canWritePrices(actor)) {
       throw new ForbiddenException(
         'Hanya Admin/Finance yang boleh mengisi harga ban',
       );
     }
+  }
+
+  /** Filter umum daftar ban: tidak terhapus, nomor seri, merk, casing. */
+  private baseFilter(
+    query: Pick<ListTiresQueryDto, 'search' | 'brandId' | 'retreadStatus'>,
+  ): Prisma.TireWhereInput {
+    return {
+      ...notDeleted,
+      ...(query.retreadStatus ? { retreadStatus: query.retreadStatus } : {}),
+      ...(query.brandId ? { brandId: query.brandId } : {}),
+      ...(query.search
+        ? { serialNumber: { contains: query.search, mode: 'insensitive' } }
+        : {}),
+    };
   }
 
   private statusFilter(

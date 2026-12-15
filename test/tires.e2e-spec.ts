@@ -28,7 +28,12 @@ const USERS = {
   surveyor: {
     email: 'surveyor@tire.test',
     password: 'Surveyor-Password-123',
-    role: UserRole.SURVEYOR,
+    role: UserRole.MECHANIC,
+  },
+  warehouseHead: {
+    email: 'kepala.gudang@tire.test',
+    password: 'Kepala-Gudang-123',
+    role: UserRole.WAREHOUSE_HEAD,
   },
   warehouse: {
     email: 'gudang@tire.test',
@@ -67,6 +72,7 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
     finance: '',
     mechanic: '',
     surveyor: '',
+    warehouseHead: '',
     warehouse: '',
   };
   let michelinId: string;
@@ -187,22 +193,22 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
     await ctx.app.close();
   });
 
-  it('Admin Gudang receives tires (no prices), marks AFKIR and scraps; workshop actions & sales are not theirs', async () => {
-    const received = await http
-      .post('/api/v1/tires')
-      .set(as('warehouse'))
-      .send({ serialNumber: 'GDG-001', brandId: michelinId })
-      .expect(201);
-    expect(received.body.data.purchasePrice).toBeNull();
+  it('Gudang cannot register tires by hand (new tires come through a PO); only its head marks AFKIR and scraps; workshop actions & sales are not theirs', async () => {
     await http
       .post('/api/v1/tires')
       .set(as('warehouse'))
-      .send({
-        serialNumber: 'GDG-002',
-        brandId: michelinId,
-        purchasePrice: '3850000',
-      })
+      .send({ serialNumber: 'GDG-002', brandId: michelinId })
       .expect(403);
+    const received = await http
+      .post('/api/v1/tires')
+      .set(as('admin'))
+      .send({ serialNumber: 'GDG-001', brandId: michelinId })
+      .expect(201);
+    const seen = await http
+      .get(`/api/v1/tires/${received.body.data.id as string}`)
+      .set(as('warehouse'))
+      .expect(200);
+    expect(seen.body.data.purchasePrice).toBeNull();
 
     const id = received.body.data.id as string;
     await action(
@@ -217,12 +223,9 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
       { physicalPercent: 90 },
       'warehouse',
     ).expect(403);
-    await action(
-      id,
-      'afkir',
-      { reason: 'Kedaluwarsa di gudang' },
-      'warehouse',
-    ).expect(200);
+    const writeOff = { reason: 'Kedaluwarsa di gudang' };
+    await action(id, 'afkir', writeOff, 'warehouse').expect(403);
+    await action(id, 'afkir', writeOff, 'warehouseHead').expect(200);
     await action(
       id,
       'dispose',
@@ -234,12 +237,12 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
       },
       'warehouse',
     ).expect(403);
-    const scrapped = await action(
-      id,
-      'dispose',
-      { disposition: 'SCRAPPED', reason: 'Dimusnahkan' },
-      'warehouse',
-    ).expect(200);
+    const scrap = { disposition: 'SCRAPPED', reason: 'Dimusnahkan' };
+    await action(id, 'dispose', scrap, 'warehouse').expect(403);
+    await action(id, 'dispose', scrap, 'finance').expect(403);
+    const scrapped = await action(id, 'dispose', scrap, 'warehouseHead').expect(
+      200,
+    );
     expect(scrapped.body.data.tire.lifecycleStatus).toBe('DISPOSED_SCRAPPED');
   });
 
@@ -606,6 +609,13 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
       destination: 'RETREAD',
     }).expect(409);
     expect(blocked.body.message).toMatch(/bocor/);
+    // writing a tire off is the head's decision, also when it comes off a truck
+    await action(
+      tire.id,
+      'unmount',
+      { destination: 'AFKIR' },
+      'surveyor',
+    ).expect(403);
     await action(tire.id, 'unmount', { destination: 'AFKIR' }).expect(200);
     expect((await getTire(tire.id)).lifecycleStatus).toBe('PENDING_DISPOSAL');
   });
@@ -665,6 +675,30 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
       },
       'mechanic',
     ).expect(403);
+    const requested = await action(
+      tire.id,
+      'sale-request',
+      { note: 'Casing utuh' },
+      'mechanic',
+    ).expect(200);
+    expect(requested.body.data.tire).toMatchObject({
+      saleRequestNote: 'Casing utuh',
+      lifecycleStatus: 'PENDING_DISPOSAL',
+    });
+    await action(tire.id, 'sale-request', {}, 'mechanic').expect(409);
+    const noProof = await action(
+      tire.id,
+      'dispose',
+      {
+        disposition: 'SOLD',
+        reason: 'Jual casing',
+        salePrice: '250000',
+        buyerName: 'CV Karet',
+      },
+      'finance',
+    ).expect(422);
+    expect(noProof.body.errors[0].field).toBe('attachmentIds');
+    const proofId = await uploadFile(http, auth.finance, 'TIRE_SALE_PROOF');
     const sold = await action(
       tire.id,
       'dispose',
@@ -673,6 +707,7 @@ describe('Tires: lifecycle, rules, Digital Twin (e2e)', () => {
         reason: 'Jual casing',
         salePrice: '250000',
         buyerName: 'CV Karet',
+        attachmentIds: [proofId],
       },
       'finance',
     ).expect(200);

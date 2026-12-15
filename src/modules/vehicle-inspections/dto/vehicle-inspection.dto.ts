@@ -318,3 +318,24 @@ export class VehicleInspectionResponseDto {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt: Date;
 }
+
+/** Slim "latest BAP" for the fleet dashboard (no items / attachments). */
+export class LatestBapDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ example: 'BAP/2026/12/0001' }) inspectionNumber: string;
+  @ApiProperty({
+    enum: VehicleInspectionStatus,
+    enumName: 'VehicleInspectionStatus',
+  })
+  status: VehicleInspectionStatus;
+  @ApiProperty() inspectedAt: Date;
+  @ApiProperty({ type: String, nullable: true }) verifierName: string | null;
+  @ApiProperty({ type: FitnessDto }) fitness: FitnessDto;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'lampu rem rusak berat',
+    description: 'Worst finding in plain words; null when all items are good',
+  })
+  mainDefect: string | null;
+}
