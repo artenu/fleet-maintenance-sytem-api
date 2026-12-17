@@ -1,4 +1,9 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -8,6 +13,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
 import {
@@ -52,7 +58,7 @@ export class CreateChassisDto {
     enum: AxleConfig,
     enumName: 'AxleConfig',
     description:
-      'FE: TWO_AXLE = "2_AXLE" (14 ban total), THREE_AXLE = "3_AXLE" (18 ban total)',
+      'TWO_AXLE = 2 sumbu, 14 ban total; THREE_AXLE_14 = 3 sumbu tapi sumbu belakang tanpa ban, 14 ban total; THREE_AXLE = 3 sumbu, 18 ban total',
   })
   @IsEnum(AxleConfig)
   axleConfig: AxleConfig;
@@ -84,7 +90,10 @@ export class CreateChassisDto {
   externalRef?: string;
 }
 
-export class UpdateChassisDto extends PartialType(CreateChassisDto) {}
+export class UpdateChassisDto extends IntersectionType(
+  PartialType(CreateChassisDto),
+  ExpectedVersionDto,
+) {}
 
 export class ListChassisQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Cari kode atau plat sasis' })

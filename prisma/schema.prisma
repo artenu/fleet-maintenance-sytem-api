@@ -56,14 +56,20 @@ enum ContainerSize {
   COMBO
 }
 
-/// FE: "2_AXLE" | "3_AXLE" (14 / 18 wheels incl. head)
+/// FE: "2_AXLE" | "3_AXLE_14" | "3_AXLE". Tire totals include the 6 head wheels.
 enum AxleConfig {
+  /// 14 tires
   TWO_AXLE
+  /// Three axles, but the rear one carries no tires: 14 tires (C1–C8)
+  THREE_AXLE_14
+  /// 18 tires
   THREE_AXLE
 }
 
 enum OdometerSource {
   HINO
+  /// GPS Maxivice, lewat ATMS
+  MAXIVICE
   MANUAL
   INSPECTION
 }
@@ -319,6 +325,28 @@ model ChassisAssignment {
   @@index([vehicleId, hookedAt(sort: Desc)])
   @@index([chassisId, hookedAt(sort: Desc)])
   @@map("chassis_assignments")
+}
+
+enum AtmsSyncStatus {
+  OK
+  /// Some data could not be fetched; the rest was saved
+  PARTIAL
+  FAILED
+}
+
+/// One run of the ATMS synchronisation (trucks, chassis, drivers, odometer).
+model AtmsSyncRun {
+  id            String         @id @default(uuid()) @db.Uuid
+  status        AtmsSyncStatus
+  /// null = scheduled run
+  startedByName String?        @map("started_by_name")
+  startedAt     DateTime       @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime       @map("finished_at") @db.Timestamptz(3)
+  counts        Json
+  issues        Json
+
+  @@index([startedAt(sort: Desc)])
+  @@map("atms_sync_runs")
 }
 
 model OdometerReading {

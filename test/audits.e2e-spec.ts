@@ -327,6 +327,35 @@ describe('Monthly audits & BAP (e2e)', () => {
         hasDriverPhoto: true,
         attachments: [expect.objectContaining({ id: driverPhoto })],
       });
+      // a second tab still holding the first draft cannot overwrite this save
+      await http
+        .patch(`/api/v1/vehicle-inspections/${bapId}`)
+        .set(as('surveyor'))
+        .send({
+          overallNotes: 'dari tab lama',
+          expectedUpdatedAt: draft.body.data.updatedAt,
+        })
+        .expect(409);
+      // the serial numbers are the anti-swap check: no BAP without them
+      const bap = `/api/v1/vehicle-inspections/${bapId}`;
+      const unnumbered = { condition: 'B' };
+      await http
+        .patch(bap)
+        .set(as('surveyor'))
+        .send({ battery: { ...GOOD_BATTERY, battery2: unnumbered } })
+        .expect(200);
+      const noSerial = await http
+        .post(`${bap}/submit`)
+        .set(as('surveyor'))
+        .expect(422);
+      expect(noSerial.body.errors).toEqual([
+        { field: 'battery', message: 'Nomor seri Aki 2 wajib diisi' },
+      ]);
+      await http
+        .patch(bap)
+        .set(as('surveyor'))
+        .send({ battery: GOOD_BATTERY })
+        .expect(200);
       const submitted = await http
         .post(`/api/v1/vehicle-inspections/${bapId}/submit`)
         .set(as('surveyor'))

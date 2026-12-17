@@ -60,6 +60,9 @@ describe('tire rules', () => {
     expect(axleTypeOf(WheelPosition.S1)).toBe('drive');
     expect(axleTypeOf(WheelPosition.C10)).toBe('trailer');
     expect(trailerPositionsFor(AxleConfig.TWO_AXLE)).toHaveLength(8);
+    expect(trailerPositionsFor(AxleConfig.THREE_AXLE_14)).toEqual(
+      trailerPositionsFor(AxleConfig.TWO_AXLE),
+    );
     expect(trailerPositionsFor(AxleConfig.THREE_AXLE)).toHaveLength(12);
   });
 

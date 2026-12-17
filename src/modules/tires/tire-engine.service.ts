@@ -372,7 +372,7 @@ export class TireEngineService {
   ): void {
     if (!trailerPositionsFor(chassis.axleConfig).includes(position)) {
       throw new ConflictException(
-        `Posisi ${position} tidak ada di sasis ${chassis.chassisCode} (${chassis.axleConfig === 'THREE_AXLE' ? '3 sumbu: C1–C12' : '2 sumbu: C1–C8'})`,
+        `Posisi ${position} tidak ada di sasis ${chassis.chassisCode} (${chassis.axleConfig === 'THREE_AXLE' ? 'posisi C1–C12' : 'posisi C1–C8'})`,
       );
     }
   }

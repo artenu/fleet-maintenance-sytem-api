@@ -240,6 +240,16 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
         ]),
       )
       .expect(409);
+    // an odometer never goes backwards (last reading: 50.000 KM)
+    const backwards = await as(UserRole.WAREHOUSE_ADMIN)
+      .post('/service-work', {
+        ...body([{ servicePlanId: plans.get('TH-ENGINE-OIL') }]),
+        odometerKm: 49_000,
+      })
+      .expect(409);
+    expect(backwards.body.message).toBe(
+      'Odometer tidak boleh mundur: pembacaan sebelumnya 50.000 KM',
+    );
     expect(await stockOf('OIL-ENGINE-15W40')).toBe(30);
 
     const res = await as(UserRole.WAREHOUSE_ADMIN)

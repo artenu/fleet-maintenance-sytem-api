@@ -24,8 +24,14 @@ const DEFAULT_MESSAGES: Partial<Record<number, string>> = {
   409: 'Konflik dengan kondisi data saat ini',
   413: 'Ukuran file melebihi batas maksimum',
   422: 'Validasi gagal',
-  429: 'Terlalu banyak permintaan, coba lagi nanti',
+  429: 'Terlalu banyak percobaan. Tunggu 1 menit, lalu coba lagi.',
 };
+
+/** Their own text is English (multer "File too large", throttler "Too Many Requests"). */
+const ALWAYS_DEFAULT_MESSAGE: number[] = [
+  HttpStatus.PAYLOAD_TOO_LARGE,
+  HttpStatus.TOO_MANY_REQUESTS,
+];
 
 /**
  * Global error format: `{ success: false, message, errors? }` (Artenu v2.3 §8.2).
@@ -89,8 +95,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (status >= 500) {
       body.message = 'Terjadi kesalahan pada server';
     }
-    if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
-      // multer's own text is English ("File too large")
+    if (ALWAYS_DEFAULT_MESSAGE.includes(status)) {
       body.message = DEFAULT_MESSAGES[status] ?? body.message;
     }
     return { status, body };

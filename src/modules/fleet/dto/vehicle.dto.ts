@@ -1,6 +1,7 @@
 import {
   ApiProperty,
   ApiPropertyOptional,
+  IntersectionType,
   OmitType,
   PartialType,
 } from '@nestjs/swagger';
@@ -16,6 +17,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { normalizeCode, trimString } from '../../../common/utils/transforms.js';
 import {
@@ -110,8 +112,9 @@ export class CreateVehicleDto {
   initialOdometerKm?: number;
 }
 
-export class UpdateVehicleDto extends PartialType(
-  OmitType(CreateVehicleDto, ['initialOdometerKm'] as const),
+export class UpdateVehicleDto extends IntersectionType(
+  PartialType(OmitType(CreateVehicleDto, ['initialOdometerKm'] as const)),
+  ExpectedVersionDto,
 ) {}
 
 export class ListVehiclesQueryDto extends PaginationQueryDto {

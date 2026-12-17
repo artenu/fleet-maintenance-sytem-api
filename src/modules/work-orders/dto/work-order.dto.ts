@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -15,6 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { trimString } from '../../../common/utils/transforms.js';
 import { IsMoney } from '../../../common/validators/money.js';
@@ -69,7 +74,10 @@ class WorkOrderDetailsDto {
   items?: WorkOrderItemInputDto[];
 }
 
-export class UpdateWorkOrderDto extends WorkOrderDetailsDto {
+export class UpdateWorkOrderDto extends IntersectionType(
+  WorkOrderDetailsDto,
+  ExpectedVersionDto,
+) {
   @ApiPropertyOptional({ example: 'Rem belakang kiri bunyi, kampas tipis' })
   @IsOptional()
   @Transform(trimString)
@@ -212,6 +220,12 @@ export class WorkOrderResponseDto {
   @ApiProperty({ nullable: true, type: String, description: 'Part + jasa' })
   totalCost: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) openedAt: Date;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'Versi data; kirim balik sebagai expectedUpdatedAt saat PATCH',
+  })
+  updatedAt: Date;
   @ApiProperty({ nullable: true, type: String }) openedByName: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   completedAt: Date | null;

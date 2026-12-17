@@ -41,6 +41,13 @@ export class UserResponseDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'Versi data; kirim balik sebagai expectedUpdatedAt saat PATCH',
+  })
+  updatedAt: Date;
 }
 
 export class DivisionHeadDto {

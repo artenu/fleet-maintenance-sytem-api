@@ -19,6 +19,7 @@ import {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import { claimVersion } from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { formatDateOnly, parseDateOnly } from '../../common/utils/date.js';
 import type { FieldError } from '../../common/pipes/validation.pipe.js';
@@ -34,6 +35,7 @@ import {
   allowedConditions,
   computeFitness,
   isBatteryChecks,
+  batteriesWithoutSerial,
   mainDefectOf,
 } from './bap-rules.js';
 import type {
@@ -250,6 +252,12 @@ export class VehicleInspectionsService {
     }
     const items = dto.items ? this.validateItems(dto.items) : null;
     await this.prisma.$transaction(async (tx) => {
+      await claimVersion(dto.expectedUpdatedAt, 'Draft BAP', (updatedAt) =>
+        tx.vehicleInspection.updateMany({
+          where: { id, updatedAt, status: VehicleInspectionStatus.DRAFT },
+          data: { updatedAt: new Date() },
+        }),
+      );
       const audit = dto.inspectedAt
         ? await this.audits.ensure(
             current.vehicleId,
@@ -319,6 +327,14 @@ export class VehicleInspectionsService {
         field: 'battery',
         message: 'Pemeriksaan aki 1 & 2 dan rumah aki wajib diisi',
       });
+    } else {
+      const unnumbered = batteriesWithoutSerial(current.batteryChecks);
+      if (unnumbered.length > 0) {
+        errors.push({
+          field: 'battery',
+          message: `Nomor seri ${unnumbered.join(' & ')} wajib diisi`,
+        });
+      }
     }
     const driverPhotos = await this.attachments.count(
       this.prisma,
@@ -581,7 +597,7 @@ export class VehicleInspectionsService {
       inspectedAt: row.inspectedAt,
       verifierName: row.verifierName,
       fitness: computeFitness(row.items, battery),
-      mainDefect: mainDefectOf(row.items),
+      mainDefect: mainDefectOf(row.items, battery),
     };
   }
 

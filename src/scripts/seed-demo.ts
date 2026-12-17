@@ -307,7 +307,6 @@ async function seed(): Promise<void> {
   };
   const admin = asActor(systemAdmin);
   const headMechanic = byRole(UserRole.HEAD_MECHANIC);
-  const warehouse = byRole(UserRole.WAREHOUSE_ADMIN);
   const finance = byRole(UserRole.FINANCE);
   const person = (name: string): AuthUser =>
     byName.get(name) ?? byRole(UserRole.MECHANIC);
@@ -503,6 +502,21 @@ async function seed(): Promise<void> {
   }
   console.log(`✔ ${pendingInspections.length} inspeksi ban`);
 
+  const image = solidPng(320, 240, [148, 163, 184]);
+  const uploadImage = async (
+    name: string,
+    category: AttachmentCategory,
+    actor: AuthUser,
+  ): Promise<string> =>
+    (
+      await attachments.upload(
+        { originalname: `${name}.png`, buffer: image, size: image.length },
+        category,
+        actor,
+        null,
+      )
+    ).id;
+
   // ---- MOM 23: tires that reached their final status
   for (const tire of data.disposedTires) {
     const tireId = await receive(tire, tire.purchaseDate, {
@@ -536,10 +550,20 @@ async function seed(): Promise<void> {
     await operations.markAfkir(
       tireId,
       { reason: tire.afkirReason, date: tire.afkirDate },
-      warehouse,
+      headMechanic,
       null,
     );
     if (tire.disposition && tire.disposedAt) {
+      const isSold = tire.disposition === TireDisposition.SOLD;
+      const proof = isSold
+        ? [
+            await uploadImage(
+              `bukti-jual-${tire.serialNumber}`,
+              AttachmentCategory.TIRE_SALE_PROOF,
+              finance,
+            ),
+          ]
+        : undefined;
       await operations.dispose(
         tireId,
         {
@@ -548,8 +572,9 @@ async function seed(): Promise<void> {
           reason: tire.disposalReason ?? tire.afkirReason,
           ...(tire.salePrice ? { salePrice: tire.salePrice } : {}),
           ...(tire.buyerName ? { buyerName: tire.buyerName } : {}),
+          ...(proof ? { attachmentIds: proof } : {}),
         },
-        tire.disposition === TireDisposition.SOLD ? finance : warehouse,
+        isSold ? finance : headMechanic,
         null,
       );
     }
@@ -557,21 +582,13 @@ async function seed(): Promise<void> {
   console.log(`✔ ${data.disposedTires.length} ban AFKIR / status akhir`);
 
   // ---- BAP (Form Pengecekan Unit) with the SOP driver photo
-  const photo = solidPng(320, 240, [148, 163, 184]);
   for (const bap of data.vehicleInspections) {
     const inspector = person(bap.inspector);
-    const photoId = (
-      await attachments.upload(
-        {
-          originalname: `supir-${bap.unitCode}.png`,
-          buffer: photo,
-          size: photo.length,
-        },
-        AttachmentCategory.BAP_DRIVER_PHOTO,
-        inspector,
-        null,
-      )
-    ).id;
+    const photoId = await uploadImage(
+      `supir-${bap.unitCode}`,
+      AttachmentCategory.BAP_DRIVER_PHOTO,
+      inspector,
+    );
     const defects = new Map(bap.defects.map((d) => [d.itemCode, d]));
     const draft = await baps.create(
       {
@@ -581,8 +598,16 @@ async function seed(): Promise<void> {
         mechanicName: bap.mechanicName,
         locationName: bap.locationName,
         battery: {
-          battery1: { brand: 'GS Astra', condition: ItemCondition.B },
-          battery2: { brand: 'GS Astra', condition: ItemCondition.B },
+          battery1: {
+            brand: 'GS Astra',
+            serialNumber: `GS-${bap.unitCode}-1`,
+            condition: ItemCondition.B,
+          },
+          battery2: {
+            brand: 'GS Astra',
+            serialNumber: `GS-${bap.unitCode}-2`,
+            condition: ItemCondition.B,
+          },
           caseLockedWithChain: true,
         },
         items: BAP_CHECKLIST.map((item) => {

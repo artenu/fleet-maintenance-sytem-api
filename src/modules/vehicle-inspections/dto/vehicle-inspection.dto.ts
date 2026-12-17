@@ -1,6 +1,7 @@
 import {
   ApiProperty,
   ApiPropertyOptional,
+  IntersectionType,
   OmitType,
   PartialType,
 } from '@nestjs/swagger';
@@ -21,6 +22,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
 import { trimString } from '../../../common/utils/transforms.js';
@@ -204,8 +206,9 @@ export class CreateVehicleInspectionDto {
   attachmentIds?: string[];
 }
 
-export class UpdateVehicleInspectionDto extends PartialType(
-  OmitType(CreateVehicleInspectionDto, ['vehicleId'] as const),
+export class UpdateVehicleInspectionDto extends IntersectionType(
+  PartialType(OmitType(CreateVehicleInspectionDto, ['vehicleId'] as const)),
+  ExpectedVersionDto,
 ) {}
 
 export class ListVehicleInspectionsQueryDto extends PaginationQueryDto {

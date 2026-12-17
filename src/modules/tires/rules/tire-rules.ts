@@ -87,6 +87,7 @@ export function isChassisPosition(position: WheelPosition): boolean {
   return THREE_AXLE_TRAILER.includes(position);
 }
 
+/** THREE_AXLE_14 has a rear axle without tires, so it uses the same slots as two axles. */
 export function trailerPositionsFor(axleConfig: AxleConfig): WheelPosition[] {
   return axleConfig === AxleConfig.THREE_AXLE
     ? THREE_AXLE_TRAILER

@@ -24,6 +24,8 @@ export default defineConfig({
       JWT_REFRESH_TTL_DAYS: '7',
       UPLOAD_DIR: join(tmpdir(), 'fms-e2e-uploads'),
       MAX_UPLOAD_MB: '1',
+      // never call the real ATMS from a test, even if .env has a key
+      ATMS_API_KEY: '',
     },
   },
 });

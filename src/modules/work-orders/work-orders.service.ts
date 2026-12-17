@@ -11,6 +11,7 @@ import {
   WorkOrderStatus,
 } from '../../generated/prisma/enums.js';
 import { canSeePrices } from '../../common/access/prices.js';
+import { claimVersion } from '../../common/utils/optimistic-lock.js';
 import { Paginated } from '../../common/responses/paginated.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -167,6 +168,12 @@ export class WorkOrdersService {
     }
     await this.prisma.$transaction(async (tx) => {
       await this.lockOpen(tx, id);
+      await claimVersion(dto.expectedUpdatedAt, 'SPK', (updatedAt) =>
+        tx.workOrder.updateMany({
+          where: { id, updatedAt },
+          data: { updatedAt: new Date() },
+        }),
+      );
       await tx.workOrder.update({
         where: { id },
         data: {

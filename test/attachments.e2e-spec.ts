@@ -327,8 +327,8 @@ describe('Attachments: upload, signed URLs, evidence rules (e2e)', () => {
           condition: 'B',
         })),
         battery: {
-          battery1: { condition: 'B' },
-          battery2: { condition: 'B' },
+          battery1: { condition: 'B', serialNumber: 'A1' },
+          battery2: { condition: 'B', serialNumber: 'A2' },
           caseLockedWithChain: true,
         },
       })

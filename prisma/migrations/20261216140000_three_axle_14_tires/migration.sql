@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "AxleConfig" ADD VALUE 'THREE_AXLE_14' AFTER 'TWO_AXLE';

@@ -118,26 +118,57 @@ const DEFECT_LABELS: Partial<Record<ItemCondition, string>> = {
 };
 
 /** Worst first: heavy damage / missing blocks dispatch more than light damage. */
-const DEFECT_ORDER: ItemCondition[] = [
+const BLOCKING_ORDER: ItemCondition[] = [
   ItemCondition.RB,
   ItemCondition.H,
   ItemCondition.T,
   ItemCondition.RM,
-  ItemCondition.R,
 ];
+
+/** The worst battery finding ("aki 1 rusak berat"); null when good and chained. */
+function mainBatteryIssueOf(battery: BatteryChecks | null): string | null {
+  if (!battery) {
+    return null;
+  }
+  const units = [battery.battery1, battery.battery2];
+  for (const condition of BLOCKING_ORDER) {
+    const index = units.findIndex((unit) => unit.condition === condition);
+    if (index >= 0) {
+      return `aki ${index + 1} ${DEFECT_LABELS[condition]}`;
+    }
+  }
+  return battery.caseLockedWithChain ? null : 'kotak aki tidak dirantai';
+}
 
 /**
  * The single most important finding of a BAP, in plain words for the dashboard
- * ("lampu rem rusak berat"); null when every item is good.
+ * ("lampu rem rusak berat"); null when every item and battery is good. Findings
+ * that keep the unit in the pool come before a merely damaged tool.
  */
 export function mainDefectOf(
   items: Array<{ itemLabel: string; condition: ItemCondition }>,
+  battery: BatteryChecks | null,
 ): string | null {
-  for (const condition of DEFECT_ORDER) {
+  const worst = (condition: ItemCondition): string | null => {
     const item = items.find((i) => i.condition === condition);
-    if (item) {
-      return `${item.itemLabel.toLowerCase()} ${DEFECT_LABELS[condition]}`;
+    return item
+      ? `${item.itemLabel.toLowerCase()} ${DEFECT_LABELS[condition]}`
+      : null;
+  };
+  for (const condition of BLOCKING_ORDER) {
+    const defect = worst(condition);
+    if (defect) {
+      return defect;
     }
   }
-  return null;
+  return mainBatteryIssueOf(battery) ?? worst(ItemCondition.R);
+}
+
+/** Batteries without a serial number (anti-swap); a missing battery has none to read. */
+export function batteriesWithoutSerial(battery: BatteryChecks): string[] {
+  return [battery.battery1, battery.battery2].flatMap((unit, index) =>
+    unit.condition !== ItemCondition.H && !unit.serialNumber?.trim()
+      ? [`Aki ${index + 1}`]
+      : [],
+  );
 }

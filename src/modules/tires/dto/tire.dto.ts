@@ -1,6 +1,7 @@
 import {
   ApiProperty,
   ApiPropertyOptional,
+  IntersectionType,
   PartialType,
   PickType,
 } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ExpectedVersionDto } from '../../../common/dto/expected-version.dto.js';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
 import { IsMoney } from '../../../common/validators/money.js';
@@ -124,17 +126,20 @@ export class CreateTireDto {
 }
 
 /** Identity & purchase data only — location and status change through actions. */
-export class UpdateTireDto extends PartialType(
-  PickType(CreateTireDto, [
-    'serialNumber',
-    'brandId',
-    'size',
-    'treadPattern',
-    'productionYear',
-    'purchaseDate',
-    'purchasePrice',
-    'supplierName',
-  ] as const),
+export class UpdateTireDto extends IntersectionType(
+  PartialType(
+    PickType(CreateTireDto, [
+      'serialNumber',
+      'brandId',
+      'size',
+      'treadPattern',
+      'productionYear',
+      'purchaseDate',
+      'purchasePrice',
+      'supplierName',
+    ] as const),
+  ),
+  ExpectedVersionDto,
 ) {}
 
 export class ListTiresQueryDto extends PaginationQueryDto {

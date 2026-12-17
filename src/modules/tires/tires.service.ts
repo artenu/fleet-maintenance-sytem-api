@@ -14,6 +14,10 @@ import {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import {
+  claimVersion,
+  editedFields,
+} from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { formatDateOnly, parseDateOnly } from '../../common/utils/date.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
@@ -422,24 +426,32 @@ export class TiresService {
       }
     }
     const supplier = await findSupplierByName(this.prisma, dto.supplierName);
-    const tire = await this.prisma.tire.update({
-      where: { id },
-      data: {
-        serialNumber: dto.serialNumber,
-        brandId: dto.brandId,
-        size: dto.size,
-        treadPattern: dto.treadPattern,
-        productionYear: dto.productionYear,
-        purchaseDate:
-          dto.purchaseDate === undefined
-            ? undefined
-            : parseDateOnly(dto.purchaseDate),
-        purchasePrice: dto.purchasePrice,
-        supplierName: supplier?.name ?? dto.supplierName,
-        supplierId:
-          dto.supplierName === undefined ? undefined : (supplier?.id ?? null),
-      },
-      include: TIRE_INCLUDE,
+    const tire = await this.prisma.$transaction(async (tx) => {
+      await claimVersion(dto.expectedUpdatedAt, 'Data ban', (updatedAt) =>
+        tx.tire.updateMany({
+          where: { id, updatedAt, ...notDeleted },
+          data: { updatedAt: new Date() },
+        }),
+      );
+      return tx.tire.update({
+        where: { id },
+        data: {
+          serialNumber: dto.serialNumber,
+          brandId: dto.brandId,
+          size: dto.size,
+          treadPattern: dto.treadPattern,
+          productionYear: dto.productionYear,
+          purchaseDate:
+            dto.purchaseDate === undefined
+              ? undefined
+              : parseDateOnly(dto.purchaseDate),
+          purchasePrice: dto.purchasePrice,
+          supplierName: supplier?.name ?? dto.supplierName,
+          supplierId:
+            dto.supplierName === undefined ? undefined : (supplier?.id ?? null),
+        },
+        include: TIRE_INCLUDE,
+      });
     });
     await this.auditLogs.record({
       action: 'tire.update',
@@ -447,9 +459,7 @@ export class TiresService {
       targetType: 'tire',
       targetId: id,
       metadata: {
-        fields: Object.keys(dto).filter(
-          (key) => dto[key as keyof UpdateTireDto] !== undefined,
-        ),
+        fields: editedFields(dto),
       },
       ipAddress: ip,
     });

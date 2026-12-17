@@ -7,6 +7,10 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { OdometerSource, VehicleStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import {
+  claimVersion,
+  editedFields,
+} from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { TireOccupancyService } from '../tires/occupancy/tire-occupancy.service.js';
@@ -134,20 +138,28 @@ export class VehiclesService {
     ip: string | null,
   ): Promise<VehicleResponseDto> {
     await this.getOrThrow(id);
-    const vehicle = await this.prisma.vehicle.update({
-      where: { id },
-      data: {
-        unitCode: dto.unitCode,
-        plateNumber: dto.plateNumber,
-        vin: dto.vin,
-        brand: dto.brand,
-        model: dto.model,
-        productionYear: dto.productionYear,
-        defaultDriverName: dto.defaultDriverName,
-        operationalStatus: dto.operationalStatus,
-        externalRef: dto.externalRef,
-      },
-      include: VEHICLE_INCLUDE,
+    const vehicle = await this.prisma.$transaction(async (tx) => {
+      await claimVersion(dto.expectedUpdatedAt, 'Data truk', (updatedAt) =>
+        tx.vehicle.updateMany({
+          where: { id, updatedAt, ...notDeleted },
+          data: { updatedAt: new Date() },
+        }),
+      );
+      return tx.vehicle.update({
+        where: { id },
+        data: {
+          unitCode: dto.unitCode,
+          plateNumber: dto.plateNumber,
+          vin: dto.vin,
+          brand: dto.brand,
+          model: dto.model,
+          productionYear: dto.productionYear,
+          defaultDriverName: dto.defaultDriverName,
+          operationalStatus: dto.operationalStatus,
+          externalRef: dto.externalRef,
+        },
+        include: VEHICLE_INCLUDE,
+      });
     });
     await this.auditLogs.record({
       action: 'vehicle.update',
@@ -155,9 +167,7 @@ export class VehiclesService {
       targetType: 'vehicle',
       targetId: id,
       metadata: {
-        fields: Object.keys(dto).filter(
-          (key) => dto[key as keyof UpdateVehicleDto] !== undefined,
-        ),
+        fields: editedFields(dto),
       },
       ipAddress: ip,
     });
