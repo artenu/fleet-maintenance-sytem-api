@@ -34,6 +34,7 @@ import {
   allowedConditions,
   computeFitness,
   isBatteryChecks,
+  batteriesWithoutSerial,
   mainDefectOf,
 } from './bap-rules.js';
 import type {
@@ -319,6 +320,14 @@ export class VehicleInspectionsService {
         field: 'battery',
         message: 'Pemeriksaan aki 1 & 2 dan rumah aki wajib diisi',
       });
+    } else {
+      const unnumbered = batteriesWithoutSerial(current.batteryChecks);
+      if (unnumbered.length > 0) {
+        errors.push({
+          field: 'battery',
+          message: `Nomor seri ${unnumbered.join(' & ')} wajib diisi`,
+        });
+      }
     }
     const driverPhotos = await this.attachments.count(
       this.prisma,
@@ -581,7 +590,7 @@ export class VehicleInspectionsService {
       inspectedAt: row.inspectedAt,
       verifierName: row.verifierName,
       fitness: computeFitness(row.items, battery),
-      mainDefect: mainDefectOf(row.items),
+      mainDefect: mainDefectOf(row.items, battery),
     };
   }
 

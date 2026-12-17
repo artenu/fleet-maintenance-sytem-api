@@ -1384,7 +1384,7 @@
         ]
       },
       "patch": {
-        "description": "Mengubah 3 sumbu → 2 sumbu ditolak (409) jika masih ada ban di posisi C9–C12.",
+        "description": "Mengubah 18 ban → 14 ban ditolak (409) jika masih ada ban di posisi C9–C12.",
         "operationId": "ChassisController_update",
         "parameters": [
           {
@@ -1503,6 +1503,61 @@
         "summary": "Riwayat truk yang pernah menggandeng sasis ini",
         "tags": [
           "Chassis (Trailer)"
+        ]
+      }
+    },
+    "/api/v1/integrations/atms/status": {
+      "get": {
+        "operationId": "AtmsController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtmsStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Status koneksi ATMS + hasil sinkron terakhir",
+        "tags": [
+          "ATMS"
+        ]
+      }
+    },
+    "/api/v1/integrations/atms/sync": {
+      "post": {
+        "description": "Berjalan otomatis tiap jam. 409 jika ATMS belum dihubungkan atau sinkron lain masih berjalan.",
+        "operationId": "AtmsController_syncNow",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtmsSyncRunDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sinkronkan truk, sasis, sopir, dan odometer sekarang (Admin)",
+        "tags": [
+          "ATMS"
         ]
       }
     },
@@ -6291,6 +6346,7 @@
         "type": "string",
         "enum": [
           "TWO_AXLE",
+          "THREE_AXLE_14",
           "THREE_AXLE"
         ]
       },
@@ -6340,6 +6396,7 @@
         "type": "string",
         "enum": [
           "HINO",
+          "MAXIVICE",
           "MANUAL",
           "INSPECTION"
         ]
@@ -6781,7 +6838,7 @@
             ]
           },
           "axleConfig": {
-            "description": "FE: TWO_AXLE = \"2_AXLE\" (14 ban total), THREE_AXLE = \"3_AXLE\" (18 ban total)",
+            "description": "TWO_AXLE = 2 sumbu, 14 ban total; THREE_AXLE_14 = 3 sumbu tapi sumbu belakang tanpa ban, 14 ban total; THREE_AXLE = 3 sumbu, 18 ban total",
             "allOf": [
               {
                 "$ref": "#/components/schemas/AxleConfig"
@@ -6833,7 +6890,7 @@
             ]
           },
           "axleConfig": {
-            "description": "FE: TWO_AXLE = \"2_AXLE\" (14 ban total), THREE_AXLE = \"3_AXLE\" (18 ban total)",
+            "description": "TWO_AXLE = 2 sumbu, 14 ban total; THREE_AXLE_14 = 3 sumbu tapi sumbu belakang tanpa ban, 14 ban total; THREE_AXLE = 3 sumbu, 18 ban total",
             "allOf": [
               {
                 "$ref": "#/components/schemas/AxleConfig"
@@ -6858,6 +6915,146 @@
             "description": "ID sasis yang sama di ATMS (sinkron master data)"
           }
         }
+      },
+      "AtmsSyncStatus": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "PARTIAL",
+          "FAILED"
+        ]
+      },
+      "AtmsSyncCountsDto": {
+        "type": "object",
+        "properties": {
+          "vehiclesCreated": {
+            "type": "number"
+          },
+          "vehiclesUpdated": {
+            "type": "number"
+          },
+          "chassisCreated": {
+            "type": "number"
+          },
+          "chassisUpdated": {
+            "type": "number"
+          },
+          "driversUpdated": {
+            "type": "number"
+          },
+          "odometersRecorded": {
+            "type": "number"
+          },
+          "trucksWithoutOdometer": {
+            "type": "number",
+            "description": "Truk yang sensor odometernya belum ada (tetap input manual)"
+          },
+          "pairingsChanged": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "vehiclesCreated",
+          "vehiclesUpdated",
+          "chassisCreated",
+          "chassisUpdated",
+          "driversUpdated",
+          "odometersRecorded",
+          "trucksWithoutOdometer",
+          "pairingsChanged"
+        ]
+      },
+      "AtmsSyncIssueDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "example": "TRK-003"
+          },
+          "message": {
+            "type": "string",
+            "example": "Kode sama tapi plat beda"
+          }
+        },
+        "required": [
+          "subject",
+          "message"
+        ]
+      },
+      "AtmsSyncRunDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AtmsSyncStatus"
+              }
+            ]
+          },
+          "startedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "null = jadwal otomatis"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AtmsSyncCountsDto"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtmsSyncIssueDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "startedByName",
+          "startedAt",
+          "finishedAt",
+          "counts",
+          "issues"
+        ]
+      },
+      "AtmsStatusDto": {
+        "type": "object",
+        "properties": {
+          "isEnabled": {
+            "type": "boolean",
+            "description": "true = ATMS terhubung: rangkaian truk–sasis mengikuti ATMS dan tidak bisa diubah di FMS"
+          },
+          "isRunning": {
+            "type": "boolean"
+          },
+          "lastSuccessAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Terakhir kali data berhasil diambil (lengkap atau sebagian)"
+          },
+          "lastRun": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AtmsSyncRunDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "isEnabled",
+          "isRunning",
+          "lastSuccessAt",
+          "lastRun"
+        ]
       },
       "RetreadStatus": {
         "type": "string",

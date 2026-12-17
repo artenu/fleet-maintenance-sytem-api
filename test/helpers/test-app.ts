@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
+import { AtmsClient } from '../../src/modules/atms/client/atms.client.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
 import type { UserRole } from '../../src/generated/prisma/enums.js';
@@ -14,11 +15,16 @@ export interface TestApp {
 }
 
 /** Same HTTP pipeline as production (configureApp), throttling disabled. */
-export async function createTestApp(): Promise<TestApp> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+export async function createTestApp(
+  atms?: Partial<AtmsClient>,
+): Promise<TestApp> {
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ThrottlerGuard)
-    .useValue({ canActivate: () => true })
-    .compile();
+    .useValue({ canActivate: () => true });
+  if (atms) {
+    builder.overrideProvider(AtmsClient).useValue(atms);
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication({ logger: false });
   configureApp(app);
   await app.init();
@@ -43,6 +49,7 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
       'vehicle_inspection_items',
       'vehicle_inspections',
       'monthly_audits',
+      'atms_sync_runs',
       'odometer_readings',
       'chassis_assignments',
       'vehicles',

@@ -6,6 +6,7 @@ import { BAP_CHECKLIST } from './bap-checklist.js';
 import {
   allowedConditions,
   computeFitness,
+  batteriesWithoutSerial,
   mainDefectOf,
   type BatteryChecks,
 } from './bap-rules.js';
@@ -97,18 +98,50 @@ describe('BAP rules', () => {
 
   it('names the worst finding for the dashboard', () => {
     expect(
-      mainDefectOf([{ itemLabel: 'Kaca Spion', condition: ItemCondition.B }]),
+      mainDefectOf(
+        [{ itemLabel: 'Kaca Spion', condition: ItemCondition.B }],
+        GOOD_BATTERY,
+      ),
     ).toBeNull();
     expect(
-      mainDefectOf([
-        { itemLabel: 'Kaca Spion', condition: ItemCondition.RM },
-        { itemLabel: 'Lampu Rem', condition: ItemCondition.RB },
-      ]),
+      mainDefectOf(
+        [
+          { itemLabel: 'Kaca Spion', condition: ItemCondition.RM },
+          { itemLabel: 'Lampu Rem', condition: ItemCondition.RB },
+        ],
+        GOOD_BATTERY,
+      ),
     ).toBe('lampu rem rusak berat');
     expect(
-      mainDefectOf([
-        { itemLabel: 'Segitiga Pengaman', condition: ItemCondition.H },
-      ]),
+      mainDefectOf(
+        [{ itemLabel: 'Segitiga Pengaman', condition: ItemCondition.H }],
+        GOOD_BATTERY,
+      ),
     ).toBe('segitiga pengaman hilang');
+  });
+
+  it('names the battery when it is what keeps the unit in the pool', () => {
+    const good = [{ itemLabel: 'Kaca Spion', condition: ItemCondition.B }];
+    const brokenTool = [{ itemLabel: 'Dongkrak', condition: ItemCondition.R }];
+    const badBattery = {
+      ...GOOD_BATTERY,
+      battery2: { condition: ItemCondition.RB },
+    };
+    expect(mainDefectOf(good, badBattery)).toBe('aki 2 rusak berat');
+    expect(mainDefectOf(brokenTool, badBattery)).toBe('aki 2 rusak berat');
+    expect(mainDefectOf(brokenTool, GOOD_BATTERY)).toBe('dongkrak rusak');
+    expect(
+      mainDefectOf(good, { ...GOOD_BATTERY, caseLockedWithChain: false }),
+    ).toBe('kotak aki tidak dirantai');
+  });
+
+  it('wants a serial number on every battery that is there', () => {
+    expect(
+      batteriesWithoutSerial({
+        battery1: { condition: ItemCondition.B, serialNumber: ' ' },
+        battery2: { condition: ItemCondition.H },
+        caseLockedWithChain: true,
+      }),
+    ).toEqual(['Aki 1']);
   });
 });

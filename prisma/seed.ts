@@ -7,7 +7,11 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import argon2 from 'argon2';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { BrandTier, UserRole, UserStatus } from '../src/generated/prisma/enums.js';
+import {
+  BrandTier,
+  UserRole,
+  UserStatus,
+} from '../src/generated/prisma/enums.js';
 import { registerExistingTireTypes } from '../src/modules/inventory/tire-items.js';
 import { seedInventory } from './inventory-seed.js';
 
@@ -17,14 +21,54 @@ const TIRE_BRANDS: Array<{
   toleranceMultiplier: string;
   standardPrice: string;
 }> = [
-  { name: 'Super Grip / MI RFD', tier: BrandTier.TIER_1, toleranceMultiplier: '1.15', standardPrice: '3650000.00' },
-  { name: 'PT Boxer (Karet Medan)', tier: BrandTier.TIER_2, toleranceMultiplier: '1.00', standardPrice: '1700000.00' },
-  { name: 'Jasa Retread PT Boxer', tier: BrandTier.TIER_2, toleranceMultiplier: '1.00', standardPrice: '950000.00' },
-  { name: 'Bridgestone', tier: BrandTier.TIER_1, toleranceMultiplier: '1.15', standardPrice: '3650000.00' },
-  { name: 'Michelin', tier: BrandTier.TIER_1, toleranceMultiplier: '1.20', standardPrice: '3850000.00' },
-  { name: 'Giti', tier: BrandTier.TIER_2, toleranceMultiplier: '1.00', standardPrice: '2800000.00' },
-  { name: 'Gajah Tunggal', tier: BrandTier.TIER_2, toleranceMultiplier: '1.00', standardPrice: '2750000.00' },
-  { name: 'Budget / Import', tier: BrandTier.TIER_3, toleranceMultiplier: '0.80', standardPrice: '2100000.00' },
+  {
+    name: 'Super Grip / MI RFD',
+    tier: BrandTier.TIER_1,
+    toleranceMultiplier: '1.15',
+    standardPrice: '3650000.00',
+  },
+  {
+    name: 'PT Boxer (Karet Medan)',
+    tier: BrandTier.TIER_2,
+    toleranceMultiplier: '1.00',
+    standardPrice: '1700000.00',
+  },
+  {
+    name: 'Jasa Retread PT Boxer',
+    tier: BrandTier.TIER_2,
+    toleranceMultiplier: '1.00',
+    standardPrice: '950000.00',
+  },
+  {
+    name: 'Bridgestone',
+    tier: BrandTier.TIER_1,
+    toleranceMultiplier: '1.15',
+    standardPrice: '3650000.00',
+  },
+  {
+    name: 'Michelin',
+    tier: BrandTier.TIER_1,
+    toleranceMultiplier: '1.20',
+    standardPrice: '3850000.00',
+  },
+  {
+    name: 'Giti',
+    tier: BrandTier.TIER_2,
+    toleranceMultiplier: '1.00',
+    standardPrice: '2800000.00',
+  },
+  {
+    name: 'Gajah Tunggal',
+    tier: BrandTier.TIER_2,
+    toleranceMultiplier: '1.00',
+    standardPrice: '2750000.00',
+  },
+  {
+    name: 'Budget / Import',
+    tier: BrandTier.TIER_3,
+    toleranceMultiplier: '0.80',
+    standardPrice: '2100000.00',
+  },
 ];
 
 function requireEnv(name: string): string {
@@ -38,10 +82,16 @@ function requireEnv(name: string): string {
 async function seedTireBrands(prisma: PrismaClient): Promise<void> {
   for (const brand of TIRE_BRANDS) {
     const existing = await prisma.tireBrand.findFirst({
-      where: { name: { equals: brand.name, mode: 'insensitive' }, deletedAt: null },
+      where: {
+        name: { equals: brand.name, mode: 'insensitive' },
+        deletedAt: null,
+      },
     });
     if (existing) {
-      await prisma.tireBrand.update({ where: { id: existing.id }, data: brand });
+      await prisma.tireBrand.update({
+        where: { id: existing.id },
+        data: brand,
+      });
     } else {
       await prisma.tireBrand.create({ data: brand });
     }
@@ -72,7 +122,13 @@ async function seedInitialAdmin(prisma: PrismaClient): Promise<void> {
     parallelism: 1,
   });
   await prisma.user.create({
-    data: { email, name, passwordHash, role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+    data: {
+      email,
+      name,
+      passwordHash,
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+    },
   });
   console.log(`✔ admin awal dibuat: ${email}`);
 }

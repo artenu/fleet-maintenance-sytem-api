@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -46,6 +47,7 @@ import {
   ODOMETER_ROLES,
 } from './fleet.roles.js';
 import { OdometerService } from './odometer.service.js';
+import { PairingEditableGuard } from './pairing-editable.guard.js';
 import { VehiclesService } from './vehicles.service.js';
 
 @ApiTags('Vehicles (Tractor Head)')
@@ -135,6 +137,7 @@ export class VehiclesController {
   @Post(':id/hook')
   @HttpCode(HttpStatus.OK)
   @Roles(...COUPLING_ROLES)
+  @UseGuards(PairingEditableGuard)
   @ResponseMessage('Sasis berhasil digandeng')
   @ApiOperation({ summary: 'Gandeng sasis ke truk (Drop & Hook)' })
   @ApiOkResponse({ type: VehicleResponseDto })
@@ -156,6 +159,7 @@ export class VehiclesController {
   @Post(':id/drop')
   @HttpCode(HttpStatus.OK)
   @Roles(...COUPLING_ROLES)
+  @UseGuards(PairingEditableGuard)
   @ResponseMessage('Sasis berhasil dilepas')
   @ApiOperation({ summary: 'Lepas sasis dari truk (truk menjadi Bobtail)' })
   @ApiOkResponse({ type: VehicleResponseDto })

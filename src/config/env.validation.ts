@@ -3,7 +3,9 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -74,6 +76,17 @@ export class EnvironmentVariables {
   @Max(5)
   @Type(() => Number)
   TRUST_PROXY_HOPS: number = 0;
+
+  /** API key of the ATMS Data API. Empty = ATMS is not connected and the sync stays off. */
+  @IsOptional()
+  @IsString()
+  ATMS_API_KEY: string = '';
+
+  /** HTTPS only, because the key travels in a header (plain HTTP only on this machine). */
+  @Matches(/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:|\/|$))/, {
+    message: 'ATMS_BASE_URL harus memakai https',
+  })
+  ATMS_BASE_URL: string = 'https://api.armada.co.id';
 }
 
 export function validateEnv(

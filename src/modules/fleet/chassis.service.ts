@@ -155,10 +155,11 @@ export class ChassisService {
       if (!current) {
         throw new NotFoundException('Sasis tidak ditemukan');
       }
-      const downgradesToTwoAxle =
-        dto.axleConfig === AxleConfig.TWO_AXLE &&
-        current.axleConfig === AxleConfig.THREE_AXLE;
-      if (downgradesToTwoAxle) {
+      const emptiesThirdAxle =
+        current.axleConfig === AxleConfig.THREE_AXLE &&
+        dto.axleConfig !== undefined &&
+        dto.axleConfig !== AxleConfig.THREE_AXLE;
+      if (emptiesThirdAxle) {
         const onThirdAxle = await this.occupancy.countOnChassis(
           id,
           THIRD_AXLE_POSITIONS,
@@ -166,7 +167,7 @@ export class ChassisService {
         );
         if (onThirdAxle > 0) {
           throw new ConflictException(
-            `Masih ada ${onThirdAxle} ban di sumbu ke-3 (C9–C12). Lepas ban tersebut sebelum mengubah sasis menjadi 2 sumbu.`,
+            `Masih ada ${onThirdAxle} ban di sumbu ke-3 (C9–C12). Lepas ban tersebut sebelum mengubah sasis menjadi 14 ban.`,
           );
         }
       }

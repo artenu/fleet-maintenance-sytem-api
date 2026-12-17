@@ -26,7 +26,7 @@ export type AuditLogModule =
 /** The action prefix (before the dot) tells which part of the app it belongs to. */
 export const MODULE_ACTION_PREFIXES: Record<AuditLogModule, string[]> = {
   TIRE: ['tire', 'tire_brand'],
-  FLEET: ['vehicle', 'chassis'],
+  FLEET: ['vehicle', 'chassis', 'atms'],
   AUDIT: ['bap', 'monthly_audit'],
   INVENTORY: [
     'inventory',

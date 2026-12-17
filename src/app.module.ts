@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { validateEnv } from './config/env.validation.js';
+import { AtmsModule } from './modules/atms/atms.module.js';
 import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -48,6 +50,7 @@ const isProduction = env === 'production';
     // default rate limit; sensitive endpoints (login) set stricter limits
     // Per IP, and one office shares one public IP, so this must fit the whole team.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
+    ScheduleModule.forRoot(),
     PrismaModule,
     AuditLogsModule,
     AttachmentsModule,
@@ -55,6 +58,7 @@ const isProduction = env === 'production';
     UsersModule,
     AuthModule,
     FleetModule,
+    AtmsModule,
     TiresModule,
     MonthlyAuditsModule,
     VehicleInspectionsModule,

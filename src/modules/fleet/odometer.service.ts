@@ -106,9 +106,38 @@ export class OdometerService {
   }
 
   /**
-   * Records a manual reading. An odometer never goes backwards: the value must be
-   * ≥ the reading just before `readAt` and ≤ the reading just after it.
+   * An odometer never goes backwards: 409 unless the value is ≥ the reading just
+   * before `at` and ≤ the reading just after it.
    */
+  async assertInOrder(
+    vehicleId: string,
+    readingKm: number,
+    at: Date,
+    db: Pick<Prisma.TransactionClient, 'odometerReading'> = this.prisma,
+  ): Promise<void> {
+    const [previous, next] = await Promise.all([
+      db.odometerReading.findFirst({
+        where: { vehicleId, readAt: { lte: at } },
+        orderBy: [{ readAt: 'desc' }, { createdAt: 'desc' }],
+      }),
+      db.odometerReading.findFirst({
+        where: { vehicleId, readAt: { gt: at } },
+        orderBy: [{ readAt: 'asc' }, { createdAt: 'asc' }],
+      }),
+    ]);
+    if (previous && readingKm < previous.readingKm) {
+      throw new ConflictException(
+        `Odometer tidak boleh mundur: pembacaan sebelumnya ${formatKm(previous.readingKm)} KM`,
+      );
+    }
+    if (next && readingKm > next.readingKm) {
+      throw new ConflictException(
+        `Odometer melebihi pembacaan sesudahnya (${formatKm(next.readingKm)} KM)`,
+      );
+    }
+  }
+
+  /** Records a manual reading; it must fit between its neighbours (assertInOrder). */
   async createManual(
     vehicleId: string,
     readingKm: number,
@@ -130,26 +159,7 @@ export class OdometerService {
     }
 
     const reading = await this.prisma.$transaction(async (tx) => {
-      const [previous, next] = await Promise.all([
-        tx.odometerReading.findFirst({
-          where: { vehicleId, readAt: { lte: at } },
-          orderBy: [{ readAt: 'desc' }, { createdAt: 'desc' }],
-        }),
-        tx.odometerReading.findFirst({
-          where: { vehicleId, readAt: { gt: at } },
-          orderBy: [{ readAt: 'asc' }, { createdAt: 'asc' }],
-        }),
-      ]);
-      if (previous && readingKm < previous.readingKm) {
-        throw new ConflictException(
-          `Odometer tidak boleh mundur: pembacaan sebelumnya ${formatKm(previous.readingKm)} KM`,
-        );
-      }
-      if (next && readingKm > next.readingKm) {
-        throw new ConflictException(
-          `Odometer melebihi pembacaan sesudahnya (${formatKm(next.readingKm)} KM)`,
-        );
-      }
+      await this.assertInOrder(vehicleId, readingKm, at, tx);
       return tx.odometerReading.create({
         data: {
           vehicleId,

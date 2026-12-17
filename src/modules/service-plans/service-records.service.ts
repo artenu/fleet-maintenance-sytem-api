@@ -125,6 +125,19 @@ export class ServiceRecordsService {
       : this.chassisOdometer.kmAt(unit.id, asOf);
   }
 
+  /** 409 when a typed truck odometer contradicts the readings around that date. */
+  async assertTruckKmOn(
+    vehicleId: string,
+    readingKm: number,
+    date: string,
+  ): Promise<void> {
+    await this.odometer.assertInOrder(
+      vehicleId,
+      readingKm,
+      endOfDateOrNow(date, this.today()),
+    );
+  }
+
   assertPlanFitsUnit(plan: ServicePlan, unit: ServiceUnit): void {
     if (plan.target !== unit.kind) {
       throw new ConflictException(

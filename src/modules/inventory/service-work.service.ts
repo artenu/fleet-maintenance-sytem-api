@@ -91,6 +91,9 @@ export class ServiceWorkService {
         'Sasis tidak punya odometer; KM sasis dihitung dari truk penariknya',
       );
     }
+    if (rig.truck && dto.odometerKm !== undefined) {
+      await this.records.assertTruckKmOn(rig.truck.id, dto.odometerKm, date);
+    }
     const jobs = await this.planJobs(dto, rig);
     const kms = new Map<string, number | null>();
     for (const unit of [rig.truck, rig.chassis]) {

@@ -52,7 +52,7 @@ export class CreateChassisDto {
     enum: AxleConfig,
     enumName: 'AxleConfig',
     description:
-      'FE: TWO_AXLE = "2_AXLE" (14 ban total), THREE_AXLE = "3_AXLE" (18 ban total)',
+      'TWO_AXLE = 2 sumbu, 14 ban total; THREE_AXLE_14 = 3 sumbu tapi sumbu belakang tanpa ban, 14 ban total; THREE_AXLE = 3 sumbu, 18 ban total',
   })
   @IsEnum(AxleConfig)
   axleConfig: AxleConfig;

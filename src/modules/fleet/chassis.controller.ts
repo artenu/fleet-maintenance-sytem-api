@@ -85,7 +85,7 @@ export class ChassisController {
   @ApiOperation({
     summary: 'Ubah data sasis (Admin)',
     description:
-      'Mengubah 3 sumbu → 2 sumbu ditolak (409) jika masih ada ban di posisi C9–C12.',
+      'Mengubah 18 ban → 14 ban ditolak (409) jika masih ada ban di posisi C9–C12.',
   })
   @ApiOkResponse({ type: ChassisResponseDto })
   update(
