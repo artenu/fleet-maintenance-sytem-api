@@ -97,6 +97,7 @@ export function toWorkOrderResponse(
     laborCost: laborCost?.toFixed(2) ?? null,
     totalCost: partsCost?.add(laborCost ?? 0).toFixed(2) ?? null,
     openedAt: row.createdAt,
+    updatedAt: row.updatedAt,
     openedByName: row.openedByName,
     completedAt: row.completedAt,
     completedByName: row.completedByName,

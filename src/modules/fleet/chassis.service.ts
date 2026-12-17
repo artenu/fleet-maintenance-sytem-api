@@ -7,6 +7,10 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { AxleConfig, WheelPosition } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import {
+  claimVersion,
+  editedFields,
+} from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { parseDateOnly } from '../../common/utils/date.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
@@ -155,6 +159,12 @@ export class ChassisService {
       if (!current) {
         throw new NotFoundException('Sasis tidak ditemukan');
       }
+      await claimVersion(dto.expectedUpdatedAt, 'Data sasis', (updatedAt) =>
+        tx.chassis.updateMany({
+          where: { id, updatedAt, ...notDeleted },
+          data: { updatedAt: new Date() },
+        }),
+      );
       const emptiesThirdAxle =
         current.axleConfig === AxleConfig.THREE_AXLE &&
         dto.axleConfig !== undefined &&
@@ -183,9 +193,7 @@ export class ChassisService {
       targetType: 'chassis',
       targetId: id,
       metadata: {
-        fields: Object.keys(dto).filter(
-          (key) => dto[key as keyof UpdateChassisDto] !== undefined,
-        ),
+        fields: editedFields(dto),
       },
       ipAddress: ip,
     });

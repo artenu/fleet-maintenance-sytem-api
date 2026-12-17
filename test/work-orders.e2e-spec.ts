@@ -14,6 +14,7 @@ const OIL_FILTER = 'FLT-OIL-ENGINE';
 
 interface WorkOrder {
   id: string;
+  updatedAt: string;
   workOrderNumber: string;
   status: string;
   partsCost: string | null;
@@ -262,5 +263,29 @@ describe('Work orders / SPK (e2e)', () => {
     await as(UserRole.MECHANIC)
       .patch(`/work-orders/${spk.id}`, { complaint: 'Lain' })
       .expect(409);
+  });
+
+  it('an edit made on stale data is refused (409)', async () => {
+    const spk = await open({ vehicleId: truck });
+    const saved = (
+      await as(UserRole.HEAD_MECHANIC)
+        .patch(`/work-orders/${spk.id}`, {
+          mechanicName: 'Slamet',
+          expectedUpdatedAt: spk.updatedAt,
+        })
+        .expect(200)
+    ).body.data as WorkOrder;
+    await as(UserRole.MECHANIC)
+      .patch(`/work-orders/${spk.id}`, {
+        complaint: 'Lain',
+        expectedUpdatedAt: spk.updatedAt,
+      })
+      .expect(409);
+    await as(UserRole.MECHANIC)
+      .patch(`/work-orders/${spk.id}`, {
+        complaint: 'Lain',
+        expectedUpdatedAt: saved.updatedAt,
+      })
+      .expect(200);
   });
 });

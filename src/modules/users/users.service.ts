@@ -7,6 +7,7 @@ import type { Prisma, User } from '../../generated/prisma/client.js';
 import { UserRole, UserStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import { claimVersion } from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { PasswordService } from './password.service.js';
@@ -187,6 +188,12 @@ export class UsersService {
       if (!current) {
         throw new NotFoundException('Pengguna tidak ditemukan');
       }
+      await claimVersion(dto.expectedUpdatedAt, 'Data pengguna', (updatedAt) =>
+        tx.user.updateMany({
+          where: { id, updatedAt, ...notDeleted },
+          data: { updatedAt: new Date() },
+        }),
+      );
       if (id === actor.id && dto.role && dto.role !== current.role) {
         throw new ConflictException(
           'Anda tidak dapat mengubah role akun sendiri; minta Admin lain',
@@ -327,5 +334,6 @@ export function toUserResponse(
     lastLoginAt: user.lastLoginAt,
     lastActivityAt,
     createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
   };
 }

@@ -6179,6 +6179,12 @@
           "poolLocation": {
             "type": "string",
             "example": "Pool Cakung - Jakarta Timur"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           }
         }
       },
@@ -6252,6 +6258,11 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Versi data; kirim balik sebagai expectedUpdatedAt saat PATCH"
           }
         },
         "required": [
@@ -6264,7 +6275,8 @@
           "poolLocation",
           "lastLoginAt",
           "lastActivityAt",
-          "createdAt"
+          "createdAt",
+          "updatedAt"
         ]
       },
       "AuthTokenResponseDto": {
@@ -6617,6 +6629,12 @@
           "externalRef": {
             "type": "string",
             "description": "ID unit yang sama di ATMS (sinkron master data)"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           }
         }
       },
@@ -6913,6 +6931,12 @@
           "externalRef": {
             "type": "string",
             "description": "ID sasis yang sama di ATMS (sinkron master data)"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           }
         }
       },
@@ -8047,6 +8071,12 @@
           "supplierName": {
             "type": "string",
             "example": "PT Boxer (Karet Medan)"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           }
         }
       },
@@ -9704,6 +9734,12 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           }
         }
       },
@@ -12955,6 +12991,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Versi data; kirim balik sebagai expectedUpdatedAt saat PATCH"
+          },
           "openedByName": {
             "type": "string",
             "nullable": true
@@ -12996,6 +13037,7 @@
           "laborCost",
           "totalCost",
           "openedAt",
+          "updatedAt",
           "openedByName",
           "completedAt",
           "completedByName",
@@ -13073,6 +13115,12 @@
             "items": {
               "$ref": "#/components/schemas/WorkOrderItemInputDto"
             }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
           },
           "complaint": {
             "type": "string",

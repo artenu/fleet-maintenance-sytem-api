@@ -19,6 +19,7 @@ import {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Paginated } from '../../common/responses/paginated.js';
+import { claimVersion } from '../../common/utils/optimistic-lock.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { formatDateOnly, parseDateOnly } from '../../common/utils/date.js';
 import type { FieldError } from '../../common/pipes/validation.pipe.js';
@@ -251,6 +252,12 @@ export class VehicleInspectionsService {
     }
     const items = dto.items ? this.validateItems(dto.items) : null;
     await this.prisma.$transaction(async (tx) => {
+      await claimVersion(dto.expectedUpdatedAt, 'Draft BAP', (updatedAt) =>
+        tx.vehicleInspection.updateMany({
+          where: { id, updatedAt, status: VehicleInspectionStatus.DRAFT },
+          data: { updatedAt: new Date() },
+        }),
+      );
       const audit = dto.inspectedAt
         ? await this.audits.ensure(
             current.vehicleId,
