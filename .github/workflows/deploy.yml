@@ -1,33 +1,21 @@
-# FMS backend: check, test, and deploy to the office server (https://fms-api.armada.co.id).
-#
-# - Pull request: "test" only (lint, format, unit tests, e2e tests on a throwaway PostgreSQL).
-# - Push to main (or a manual run on main): "test", then "deploy" on the office server itself.
-#
-# The server (Windows, 192.168.77.227) has a private address, so GitHub can't connect to it.
-# "deploy" runs on a self-hosted runner installed on that server: the runner calls GitHub, no
-# port is opened. The repository must stay PRIVATE, otherwise strangers could try to run code
-# on the server.
-#
-# One-time setup:
-#   1. On the server: GitHub -> Settings -> Actions -> Runners -> New self-hosted runner (Windows),
-#      extra label "fms-api", installed as a service that runs as the Windows account that
-#      started pm2 (armada-srv\user), so it can restart the app.
-#   2. GitHub -> Settings -> Secrets and variables -> Actions -> Variables:
-#        APP_DIR     folder the backend runs from (the one with .env)
-#        BACKUP_DIR  folder for the database backups, outside APP_DIR, e.g. D:\Backup\fms
-#        PM2_APP     pm2 name of the backend: fms-api
-#      Optional: PG_BIN   (folder of pg_dump.exe; default: newest C:\Program Files\PostgreSQL\*\bin)
-#                PM2_PATH (pm2.cmd; default: the one on PATH or in %APPDATA%\npm)
-# No secrets: passwords and keys stay in APP_DIR\.env on the server.
-# Until APP_DIR is set, the deploy job is skipped and only the tests run.
-
-name: CI & Deploy
+# CI on every pull request and push to develop/main (GitHub-hosted Linux).
+# CD is pull-based, like AMS and Armada CMS: a scheduled task on ARMADA-SRV
+# (Invoke-FmsAutoDeploy.ps1) checks GitHub every 2 minutes and deploys a new commit on main once
+# the "Lint & test" check below has passed. GitHub never connects to the server, and no
+# self-hosted runner is used: this repository is public.
+# Keep the job name: the agent looks for this exact check name.
+name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -57,7 +45,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: 26 # same major as the server runtime
           cache: npm
 
       - run: npm ci
@@ -66,33 +54,3 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run test:e2e
-
-  deploy:
-    name: Deploy to office server
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.APP_DIR != ''
-    runs-on: [self-hosted, Windows, fms-api]
-    defaults:
-      run:
-        shell: powershell
-    environment:
-      name: production
-      url: https://fms-api.armada.co.id/api/v1/health
-    # Never run two deploys at the same time; a newer push waits for the current one.
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    env:
-      APP_DIR: ${{ vars.APP_DIR }}
-      BACKUP_DIR: ${{ vars.BACKUP_DIR }}
-      PM2_APP: ${{ vars.PM2_APP }}
-      PG_BIN: ${{ vars.PG_BIN }}
-      PM2_PATH: ${{ vars.PM2_PATH }}
-    steps:
-      - uses: actions/checkout@v5
-
-      # Built in the runner's own folder with the server's Node: if this fails, the app is untouched.
-      - run: npm ci
-      - run: npm run build
-
-      - run: ./scripts/deploy.ps1
