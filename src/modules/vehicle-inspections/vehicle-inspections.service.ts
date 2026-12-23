@@ -32,18 +32,29 @@ import { VehiclesService } from '../fleet/vehicles.service.js';
 import { MonthlyAuditsService } from '../monthly-audits/monthly-audits.service.js';
 import { BAP_CHECKLIST, BAP_CHECKLIST_BY_CODE } from './bap-checklist.js';
 import {
+  diffBap,
+  type BapChange,
+  type BapItemSnapshot,
+  type BapSnapshot,
+} from './bap-diff.js';
+import {
   allowedConditions,
   computeFitness,
   isBatteryChecks,
   batteriesWithoutSerial,
   mainDefectOf,
+  type BatteryChecks,
 } from './bap-rules.js';
 import type {
+  BapActivityDto,
+  BapReasonDto,
   ChecklistItemDto,
   CreateVehicleInspectionDto,
   InspectionItemDto,
   LatestBapDto,
   ListVehicleInspectionsQueryDto,
+  RemoveBapAttachmentDto,
+  ReviseVehicleInspectionDto,
   UpdateVehicleInspectionDto,
   VehicleInspectionResponseDto,
 } from './dto/vehicle-inspection.dto.js';
@@ -54,12 +65,81 @@ type InspectionRow = VehicleInspection & {
   items: VehicleInspectionItem[];
 };
 
+type ItemRow = Omit<
+  Prisma.VehicleInspectionItemCreateManyInput,
+  'vehicleInspectionId'
+>;
+
 const INCLUDE = { vehicle: true, chassis: true, items: true } as const;
 const notDeleted = { deletedAt: null } as const;
 const BAP_ATTACHMENTS = [
   AttachmentCategory.BAP_DRIVER_PHOTO,
   AttachmentCategory.BAP_DOCUMENT,
 ];
+/** Submitted or approved: the BAP counts for the monthly audit and edits need a reason. */
+const FINAL_STATUSES: VehicleInspectionStatus[] = [
+  VehicleInspectionStatus.SUBMITTED,
+  VehicleInspectionStatus.APPROVED,
+];
+const TARGET_TYPE = 'vehicle_inspection';
+
+/** The form keeps hours and minutes only, so seconds must not show up as a change. */
+function toMinute(at: Date): string {
+  return `${at.toISOString().slice(0, 16)}:00.000Z`;
+}
+
+/** Form value → stored value: not sent keeps the current one, empty text clears it. */
+function nextText(
+  value: string | undefined,
+  current: string | null,
+): string | null {
+  if (value === undefined) {
+    return current;
+  }
+  return value === '' ? null : value;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function statusOrNull(value: unknown): VehicleInspectionStatus | null {
+  return (
+    Object.values(VehicleInspectionStatus).find((s) => s === value) ?? null
+  );
+}
+
+function changeList(value: unknown): BapChange[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter(
+    (item): item is BapChange =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as Record<string, unknown>).field === 'string' &&
+      typeof (item as Record<string, unknown>).label === 'string',
+  );
+}
+
+function toItemSnapshot(item: {
+  itemCode: string;
+  condition: string;
+  documentExpiryDate?: Date | string | null;
+  notes?: string | null;
+}): BapItemSnapshot {
+  return {
+    itemCode: item.itemCode,
+    condition: item.condition,
+    documentExpiryDate:
+      item.documentExpiryDate instanceof Date
+        ? formatDateOnly(item.documentExpiryDate)
+        : (item.documentExpiryDate ?? null),
+    notes: item.notes ?? null,
+  };
+}
 
 /**
  * BAP — Form Pengecekan Unit Trucking PT ALN (pre-trip walkaround).
@@ -195,7 +275,7 @@ export class VehicleInspectionsService {
 
     const id = await this.prisma.$transaction(async (tx) => {
       const inspectionNumber = await this.nextNumber(tx, inspectedAt);
-      // Linked already as a draft so the audit page can show "BAP 48/62".
+      // Linked already as a draft so the audit page can show "BAP 48/64".
       const audit = await this.audits.ensure(
         vehicle.id,
         this.audits.businessDateOf(inspectedAt),
@@ -446,14 +526,220 @@ export class VehicleInspectionsService {
     });
   }
 
-  /** Removes a photo/document while the BAP is still a DRAFT (submitted BAP evidence is locked). */
-  async removeAttachment(
+  /**
+   * Edits a submitted/approved BAP. It must stay complete (all 64 items, both battery serials),
+   * an approved BAP goes back to SUBMITTED for a new approval, and the log keeps the reason
+   * plus every changed value (old → new).
+   */
+  async revise(
     id: string,
-    attachmentId: string,
+    dto: ReviseVehicleInspectionDto,
     actor: AuthUser,
     ip: string | null,
   ): Promise<VehicleInspectionResponseDto> {
-    this.assertDraft(await this.getOrThrow(id));
+    const current = await this.getOrThrow(id);
+    this.assertFinal(current);
+    if (dto.inspectedAt) {
+      this.assertSameMonth(current.inspectedAt, dto.inspectedAt);
+    }
+    const chassis = dto.chassisId
+      ? await this.chassis.getOrThrow(dto.chassisId)
+      : null;
+    const items = dto.items ? this.validateItems(dto.items) : null;
+    if (items) {
+      this.assertAllItems(items);
+    }
+    if (dto.battery) {
+      this.assertBatterySerials(dto.battery);
+    }
+
+    const before = this.snapshotOf(current);
+    const after: BapSnapshot = {
+      chassisCode: chassis ? chassis.chassisCode : before.chassisCode,
+      inspectedAt: toMinute(dto.inspectedAt ?? current.inspectedAt),
+      odometerKm: dto.odometerKm ?? current.odometerKm,
+      locationName: nextText(dto.locationName, current.locationName),
+      driverName: nextText(dto.driverName, current.driverName),
+      mechanicName: nextText(dto.mechanicName, current.mechanicName),
+      overallNotes: nextText(dto.overallNotes, current.overallNotes),
+      battery: dto.battery ?? before.battery,
+      items: items ? items.map(toItemSnapshot) : before.items,
+    };
+    const changes = diffBap(before, after);
+    const newAttachmentIds = dto.attachmentIds ?? [];
+    if (changes.length === 0 && newAttachmentIds.length === 0) {
+      throw new UnprocessableEntityException({
+        message: 'Tidak ada perubahan untuk disimpan',
+        errors: [{ field: 'reason', message: 'Belum ada isian yang diubah' }],
+      });
+    }
+
+    const fitness = computeFitness(items ?? current.items, after.battery);
+    await this.prisma.$transaction(async (tx) => {
+      await claimVersion(dto.expectedUpdatedAt, 'BAP', (updatedAt) =>
+        tx.vehicleInspection.updateMany({
+          where: { id, updatedAt, status: { in: FINAL_STATUSES } },
+          data: { updatedAt: new Date() },
+        }),
+      );
+      await tx.vehicleInspection.update({
+        where: { id },
+        data: {
+          status: VehicleInspectionStatus.SUBMITTED,
+          chassisId: dto.chassisId,
+          inspectedAt: dto.inspectedAt,
+          odometerKm: dto.odometerKm,
+          locationName: after.locationName,
+          driverName: after.driverName,
+          mechanicName: after.mechanicName,
+          overallNotes: after.overallNotes,
+          isFitForDispatch: fitness.isFitForDispatch,
+          totalDefects: fitness.totalDefects,
+          ...(dto.battery
+            ? { batteryChecks: this.batteryJson(dto.battery) }
+            : {}),
+        },
+      });
+      if (items) {
+        await tx.vehicleInspectionItem.deleteMany({
+          where: { vehicleInspectionId: id },
+        });
+        await tx.vehicleInspectionItem.createMany({
+          data: items.map((item) => ({ ...item, vehicleInspectionId: id })),
+        });
+      }
+      await this.claimAttachments(tx, id, newAttachmentIds, actor);
+      if (
+        dto.odometerKm !== undefined &&
+        dto.odometerKm !== current.odometerKm
+      ) {
+        await this.odometer.recordIfNewer(
+          current.vehicleId,
+          dto.odometerKm,
+          OdometerSource.INSPECTION,
+          actor.name,
+          tx,
+        );
+      }
+    });
+
+    const response = await this.findOne(id);
+    await this.auditLogs.record({
+      action: 'bap.revise',
+      actor,
+      targetType: TARGET_TYPE,
+      targetId: id,
+      metadata: {
+        reason: dto.reason,
+        statusBefore: current.status,
+        statusAfter: VehicleInspectionStatus.SUBMITTED,
+        changes: changes.map((change) => ({ ...change })),
+        attachmentsAdded: response.attachments
+          .filter((file) => newAttachmentIds.includes(file.id))
+          .map((file) => file.originalName),
+      },
+      ipAddress: ip,
+    });
+    return response;
+  }
+
+  /**
+   * Deletes a whole BAP (soft delete) with a reason. If it was the audit's only final BAP,
+   * the BAP part of that monthly audit is open again.
+   */
+  async voidBap(
+    id: string,
+    dto: BapReasonDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<void> {
+    const current = await this.getOrThrow(id);
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.vehicleInspection.updateMany({
+        where: { id, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+      if (count !== 1) {
+        throw new NotFoundException('BAP tidak ditemukan');
+      }
+      const auditId = current.monthlyAuditId;
+      if (!auditId || !FINAL_STATUSES.includes(current.status)) {
+        return;
+      }
+      const otherFinal = await tx.vehicleInspection.count({
+        where: {
+          monthlyAuditId: auditId,
+          status: { in: FINAL_STATUSES },
+          ...notDeleted,
+        },
+      });
+      if (otherFinal === 0) {
+        await this.audits.reopenVehiclePart(auditId, tx);
+      }
+    });
+    await this.auditLogs.record({
+      action: 'bap.void',
+      actor,
+      targetType: TARGET_TYPE,
+      targetId: id,
+      metadata: { reason: dto.reason, statusBefore: current.status },
+      ipAddress: ip,
+    });
+  }
+
+  /**
+   * Removes a photo/document. Once the BAP is submitted a reason is required, the last
+   * driver photo cannot go (SOP), and an approved BAP goes back to SUBMITTED.
+   */
+  async removeAttachment(
+    id: string,
+    attachmentId: string,
+    dto: RemoveBapAttachmentDto,
+    actor: AuthUser,
+    ip: string | null,
+  ): Promise<VehicleInspectionResponseDto> {
+    const current = await this.getOrThrow(id);
+    if (current.status === VehicleInspectionStatus.DRAFT) {
+      await this.attachments.removeLinked(
+        attachmentId,
+        AttachmentEntityType.VEHICLE_INSPECTION,
+        id,
+        actor,
+        ip,
+      );
+      return this.findOne(id);
+    }
+
+    if (!dto.reason) {
+      throw new UnprocessableEntityException({
+        message: 'Validasi gagal',
+        errors: [
+          {
+            field: 'reason',
+            message: 'Alasan wajib diisi untuk BAP yang sudah disubmit',
+          },
+        ],
+      });
+    }
+    const files = await this.attachments.list(
+      AttachmentEntityType.VEHICLE_INSPECTION,
+      id,
+    );
+    const file = files.find((item) => item.id === attachmentId);
+    if (!file) {
+      throw new NotFoundException('Lampiran tidak ditemukan');
+    }
+    const driverPhotos = files.filter(
+      (item) => item.category === AttachmentCategory.BAP_DRIVER_PHOTO,
+    );
+    if (
+      file.category === AttachmentCategory.BAP_DRIVER_PHOTO &&
+      driverPhotos.length === 1
+    ) {
+      throw new ConflictException(
+        'SOP: foto pengemudi terakhir tidak bisa dihapus. Tambahkan foto pengganti dulu',
+      );
+    }
     await this.attachments.removeLinked(
       attachmentId,
       AttachmentEntityType.VEHICLE_INSPECTION,
@@ -461,10 +747,117 @@ export class VehicleInspectionsService {
       actor,
       ip,
     );
+    await this.prisma.vehicleInspection.update({
+      where: { id },
+      data: { status: VehicleInspectionStatus.SUBMITTED },
+    });
+    await this.auditLogs.record({
+      action: 'bap.attachment_remove',
+      actor,
+      targetType: TARGET_TYPE,
+      targetId: id,
+      metadata: {
+        reason: dto.reason,
+        statusBefore: current.status,
+        statusAfter: VehicleInspectionStatus.SUBMITTED,
+        attachmentsRemoved: [file.originalName],
+      },
+      ipAddress: ip,
+    });
     return this.findOne(id);
   }
 
+  /** Everything done to one BAP, oldest first: who (name + role), when, why and what changed. */
+  async activity(id: string): Promise<BapActivityDto[]> {
+    await this.getOrThrow(id);
+    const logs = await this.auditLogs.listForTarget(TARGET_TYPE, id);
+    return logs.map((log) => ({
+      id: log.id,
+      action: log.action,
+      actorName: log.actorName,
+      actorRole: log.actorRole,
+      createdAt: log.createdAt,
+      reason:
+        typeof log.metadata.reason === 'string' ? log.metadata.reason : null,
+      statusBefore: statusOrNull(log.metadata.statusBefore),
+      statusAfter: statusOrNull(log.metadata.statusAfter),
+      changes: changeList(log.metadata.changes),
+      attachmentsAdded: stringList(log.metadata.attachmentsAdded),
+      attachmentsRemoved: stringList(log.metadata.attachmentsRemoved),
+    }));
+  }
+
   // ---------------------------------------------------------------- internals
+
+  private snapshotOf(row: InspectionRow): BapSnapshot {
+    return {
+      chassisCode: row.chassis?.chassisCode ?? null,
+      inspectedAt: toMinute(row.inspectedAt),
+      odometerKm: row.odometerKm,
+      locationName: row.locationName,
+      driverName: row.driverName,
+      mechanicName: row.mechanicName,
+      overallNotes: row.overallNotes,
+      battery: isBatteryChecks(row.batteryChecks) ? row.batteryChecks : null,
+      items: row.items.map(toItemSnapshot),
+    };
+  }
+
+  private assertFinal(row: VehicleInspection): void {
+    if (!FINAL_STATUSES.includes(row.status)) {
+      throw new ConflictException(
+        'BAP masih draft: simpan lewat form draft, bukan revisi',
+      );
+    }
+  }
+
+  /** The BAP belongs to one monthly audit, so a revision cannot move it to another month. */
+  private assertSameMonth(current: Date, next: Date): void {
+    const month = (at: Date) => this.audits.businessDateOf(at).slice(0, 7);
+    if (month(current) !== month(next)) {
+      throw new UnprocessableEntityException({
+        message: 'Validasi gagal',
+        errors: [
+          {
+            field: 'inspectedAt',
+            message:
+              'Waktu inspeksi tidak boleh pindah bulan. Hapus BAP ini lalu buat BAP baru',
+          },
+        ],
+      });
+    }
+  }
+
+  private assertAllItems(items: ItemRow[]): void {
+    const filled = new Set(items.map((item) => item.itemCode));
+    const missing = BAP_CHECKLIST.filter((item) => !filled.has(item.code));
+    if (missing.length > 0) {
+      throw new UnprocessableEntityException({
+        message: 'Validasi gagal',
+        errors: [
+          {
+            field: 'items',
+            message: `BAP yang sudah disubmit wajib lengkap: ${missing.length} item kosong`,
+          },
+        ],
+      });
+    }
+  }
+
+  private assertBatterySerials(battery: BatteryChecks): void {
+    const unnumbered = batteriesWithoutSerial(battery);
+    if (unnumbered.length > 0) {
+      throw new UnprocessableEntityException({
+        message: 'Validasi gagal',
+        errors: [
+          {
+            field: 'battery',
+            message: `Nomor seri ${unnumbered.join(' & ')} wajib diisi`,
+          },
+        ],
+      });
+    }
+  }
 
   private async claimAttachments(
     tx: Prisma.TransactionClient,

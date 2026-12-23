@@ -25,6 +25,19 @@ export interface AuditEntry {
   ipAddress?: string | null;
 }
 
+export interface TargetLogEntry {
+  id: string;
+  action: string;
+  actorName: string | null;
+  actorRole: string | null;
+  createdAt: Date;
+  metadata: Record<string, unknown>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
  * Records sensitive actions: who, when, what (Artenu v2.3 §10.2).
  * Never stores passwords or tokens. A failure to write the log must not
@@ -69,6 +82,29 @@ export class AuditLogsService {
       limit: query.limit,
       total,
     });
+  }
+
+  /** History of one object (oldest first), e.g. everything done to one BAP. IP addresses are left out. */
+  async listForTarget(
+    targetType: string,
+    targetId: string,
+  ): Promise<TargetLogEntry[]> {
+    const logs = await this.prisma.auditLog.findMany({
+      where: { targetType, targetId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        action: true,
+        actorName: true,
+        actorRole: true,
+        createdAt: true,
+        metadata: true,
+      },
+    });
+    return logs.map((log) => ({
+      ...log,
+      metadata: isRecord(log.metadata) ? log.metadata : {},
+    }));
   }
 
   /** When each user last did anything in the app (logging in included). */

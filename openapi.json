@@ -3162,7 +3162,7 @@
             "bearer": []
           }
         ],
-        "summary": "Daftar 62 item Form Pengecekan Unit PT ALN (12 tools/dokumen + 50 komponen fisik)",
+        "summary": "Daftar 64 item Form Pengecekan Unit PT ALN (14 tools/dokumen, KIR head & sasis + 50 komponen fisik)",
         "tags": [
           "Vehicle Inspections (BAP)"
         ]
@@ -3416,7 +3416,7 @@
             "bearer": []
           }
         ],
-        "summary": "Submit BAP: wajib 62 item + aki + foto pengemudi (SOP); menghitung Fit for Dispatch dan menyelesaikan bagian BAP audit bulanan",
+        "summary": "Submit BAP: wajib 64 item + aki + foto pengemudi (SOP); menghitung Fit for Dispatch dan menyelesaikan bagian BAP audit bulanan",
         "tags": [
           "Vehicle Inspections (BAP)"
         ]
@@ -3457,8 +3457,135 @@
         ]
       }
     },
+    "/api/v1/vehicle-inspections/{id}/activity": {
+      "get": {
+        "operationId": "VehicleInspectionsController_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BapActivityDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Riwayat BAP (lama → baru): siapa (nama & role), kapan, alasan, dan nilai yang berubah",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}/revise": {
+      "post": {
+        "description": "BAP tetap wajib lengkap (64 item, nomor seri aki). BAP APPROVED kembali ke SUBMITTED dan perlu disetujui ulang. Waktu inspeksi tidak boleh pindah bulan. Nilai lama → baru tercatat di riwayat.",
+        "operationId": "VehicleInspectionsController_revise",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseVehicleInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit BAP yang sudah SUBMITTED/APPROVED (wajib alasan)",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
+    "/api/v1/vehicle-inspections/{id}/void": {
+      "post": {
+        "description": "Soft delete. Jika ini satu-satunya BAP final di audit bulanan, bagian BAP audit tersebut dibuka lagi.",
+        "operationId": "VehicleInspectionsController_voidBap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BapReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hapus seluruh BAP (status apa pun, wajib alasan)",
+        "tags": [
+          "Vehicle Inspections (BAP)"
+        ]
+      }
+    },
     "/api/v1/vehicle-inspections/{id}/attachments/{attachmentId}": {
       "delete": {
+        "description": "DRAFT: tanpa alasan. SUBMITTED/APPROVED: wajib `reason`, foto pengemudi terakhir tidak bisa dihapus, BAP APPROVED kembali ke SUBMITTED.",
         "operationId": "VehicleInspectionsController_removeAttachment",
         "parameters": [
           {
@@ -3478,6 +3605,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveBapAttachmentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3495,7 +3632,7 @@
             "bearer": []
           }
         ],
-        "summary": "Hapus foto/dokumen dari BAP yang masih DRAFT",
+        "summary": "Hapus foto/dokumen dari BAP",
         "tags": [
           "Vehicle Inspections (BAP)"
         ]
@@ -9060,7 +9197,7 @@
           },
           "totalItemCount": {
             "type": "number",
-            "example": 62
+            "example": 64
           }
         },
         "required": [
@@ -9554,7 +9691,7 @@
           },
           "totalChecklistItems": {
             "type": "number",
-            "example": 62
+            "example": 64
           },
           "submittedAt": {
             "type": "string",
@@ -9663,7 +9800,7 @@
             "$ref": "#/components/schemas/BatteryChecksDto"
           },
           "items": {
-            "description": "Boleh sebagian saat DRAFT; wajib lengkap 62 item saat submit",
+            "description": "Boleh sebagian saat DRAFT; wajib lengkap 64 item saat submit",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InspectionItemDto"
@@ -9718,7 +9855,7 @@
             "$ref": "#/components/schemas/BatteryChecksDto"
           },
           "items": {
-            "description": "Boleh sebagian saat DRAFT; wajib lengkap 62 item saat submit",
+            "description": "Boleh sebagian saat DRAFT; wajib lengkap 64 item saat submit",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InspectionItemDto"
@@ -9740,6 +9877,223 @@
             "format": "date-time",
             "example": "2026-12-17T05:30:00.000Z",
             "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
+          }
+        }
+      },
+      "BapChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "items.light-brake.condition"
+          },
+          "label": {
+            "type": "string",
+            "example": "Lampu Rem · Kondisi"
+          },
+          "before": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "example": "B"
+          },
+          "after": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "example": "RB"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "before",
+          "after"
+        ]
+      },
+      "BapActivityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "example": "bap.revise",
+            "description": "bap.create · bap.update · bap.submit · bap.approve · bap.revise · bap.attachment_remove · bap.void · bap.delete_draft"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Eko Wahyudi"
+          },
+          "actorRole": {
+            "type": "string",
+            "nullable": true,
+            "example": "MECHANIC"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusBefore": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInspectionStatus"
+              }
+            ]
+          },
+          "statusAfter": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleInspectionStatus"
+              }
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BapChangeDto"
+            }
+          },
+          "attachmentsAdded": {
+            "description": "Nama file lampiran yang ditambahkan",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attachmentsRemoved": {
+            "description": "Nama file lampiran yang dihapus",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "actorName",
+          "actorRole",
+          "createdAt",
+          "reason",
+          "statusBefore",
+          "statusAfter",
+          "changes",
+          "attachmentsAdded",
+          "attachmentsRemoved"
+        ]
+      },
+      "ReviseVehicleInspectionDto": {
+        "type": "object",
+        "properties": {
+          "chassisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Default: sasis yang sedang digandeng truk"
+          },
+          "inspectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Default: sekarang"
+          },
+          "odometerKm": {
+            "type": "number",
+            "example": 146250
+          },
+          "locationName": {
+            "type": "string",
+            "example": "Pool Cakung - Jakarta Timur"
+          },
+          "driverName": {
+            "type": "string",
+            "example": "Rudi Hartono"
+          },
+          "mechanicName": {
+            "type": "string",
+            "example": "Slamet Riyadi"
+          },
+          "battery": {
+            "$ref": "#/components/schemas/BatteryChecksDto"
+          },
+          "items": {
+            "description": "Boleh sebagian saat DRAFT; wajib lengkap 64 item saat submit",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionItemDto"
+            }
+          },
+          "overallNotes": {
+            "type": "string"
+          },
+          "attachmentIds": {
+            "description": "Lampiran baru (hasil POST /attachments): BAP_DRIVER_PHOTO (SOP, wajib ≥1 sebelum submit) / BAP_DOCUMENT. Ditambahkan ke lampiran yang sudah ada",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T05:30:00.000Z",
+            "description": "`updatedAt` data saat form dibuka. Jika data sudah diubah orang lain sejak itu → 409."
+          },
+          "reason": {
+            "type": "string",
+            "example": "Salah input kondisi lampu rem"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "BapReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Salah input kondisi lampu rem"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "RemoveBapAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Foto buram, diganti foto baru",
+            "description": "Wajib jika BAP sudah SUBMITTED/APPROVED"
           }
         }
       },

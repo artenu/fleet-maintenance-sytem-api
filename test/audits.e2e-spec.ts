@@ -239,12 +239,18 @@ describe('Monthly audits & BAP (e2e)', () => {
   describe('BAP', () => {
     let bapId: string;
 
-    it('serves the 62-item PT ALN checklist', async () => {
+    it('serves the 64-item PT ALN checklist (KIR for head and chassis)', async () => {
       const res = await http
         .get('/api/v1/vehicle-inspections/checklist')
         .set(as('surveyor'))
         .expect(200);
-      expect(res.body.data).toHaveLength(62);
+      expect(res.body.data).toHaveLength(64);
+      expect(res.body.data.map((i: { code: string }) => i.code)).toEqual(
+        expect.arrayContaining([
+          'doc-chassis-kir-card',
+          'doc-chassis-kir-paper',
+        ]),
+      );
       expect(res.body.data[0]).toMatchObject({
         code: 'doc-stnk',
         section: 'TOOLS_DOCUMENTS',
@@ -297,7 +303,7 @@ describe('Monthly audits & BAP (e2e)', () => {
         inspectionNumber: draft.body.data.inspectionNumber,
         status: 'DRAFT',
         filledItemCount: 10,
-        totalItemCount: 62,
+        totalItemCount: 64,
       });
       expect(inProgress.vehicleInspectionId).toBeNull(); // only submitted BAPs
 
@@ -369,7 +375,7 @@ describe('Monthly audits & BAP (e2e)', () => {
       expect(audit).toMatchObject({
         status: 'COMPLETED',
         vehicleInspectionId: bapId,
-        bap: { id: bapId, status: 'SUBMITTED', filledItemCount: 62 },
+        bap: { id: bapId, status: 'SUBMITTED', filledItemCount: 64 },
       });
       expect(audit.completedAt).not.toBeNull();
     });
@@ -563,6 +569,193 @@ describe('Monthly audits & BAP (e2e)', () => {
       ).body;
       expect(history.meta.total).toBe(2);
       expect(history.data[0].status).toBe('COMPLETED');
+    });
+  });
+
+  describe('BAP revisions & history', () => {
+    let bap: string;
+    let firstPhoto: string;
+
+    it('submits and approves a BAP for truck C, which completes its audit', async () => {
+      firstPhoto = await uploadFile(http, auth.surveyor, 'BAP_DRIVER_PHOTO');
+      const draft = await http
+        .post('/api/v1/vehicle-inspections')
+        .set(as('surveyor'))
+        .send({
+          vehicleId: truckC,
+          driverName: 'Rudi',
+          odometerKm: 2000,
+          items: ALL_GOOD_ITEMS,
+          battery: GOOD_BATTERY,
+          attachmentIds: [firstPhoto],
+        })
+        .expect(201);
+      bap = `/api/v1/vehicle-inspections/${draft.body.data.id as string}`;
+      await http.post(`${bap}/submit`).set(as('surveyor')).expect(200);
+      await http.post(`${bap}/approve`).set(as('poolHead')).expect(200);
+      expect((await auditOf(truckC)).status).toBe('COMPLETED');
+    });
+
+    it('refuses a revision without a reason, without changes, or with an incomplete checklist', async () => {
+      const noReason = await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({ driverName: 'Budi' })
+        .expect(422);
+      expect(noReason.body.errors[0].field).toBe('reason');
+      await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({ reason: 'cek', driverName: 'Rudi' })
+        .expect(422);
+      const incomplete = await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({ reason: 'cek', items: ALL_GOOD_ITEMS.slice(0, 10) })
+        .expect(422);
+      expect(incomplete.body.errors[0].field).toBe('items');
+      await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({
+          reason: 'cek',
+          inspectedAt: new Date(Date.now() + 40 * 86_400_000).toISOString(),
+        })
+        .expect(422);
+    });
+
+    it('revising an approved BAP sends it back for approval and logs old → new values', async () => {
+      const current = await http.get(bap).set(as('surveyor')).expect(200);
+      const items = ALL_GOOD_ITEMS.map((item) =>
+        item.itemCode === 'light-brake' ? { ...item, condition: 'RB' } : item,
+      );
+      const revised = await http
+        .post(`${bap}/revise`)
+        .set(as('mechanic'))
+        .send({
+          reason: 'Salah input lampu rem',
+          driverName: 'Budi',
+          items,
+          expectedUpdatedAt: current.body.data.updatedAt,
+        })
+        .expect(200);
+      expect(revised.body.data).toMatchObject({
+        status: 'SUBMITTED',
+        driverName: 'Budi',
+        fitness: { isFitForDispatch: false },
+      });
+      // a tab that still holds the old version cannot overwrite it
+      await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({
+          reason: 'tab lama',
+          driverName: 'X',
+          expectedUpdatedAt: current.body.data.updatedAt,
+        })
+        .expect(409);
+
+      const activity = (
+        await http.get(`${bap}/activity`).set(as('surveyor')).expect(200)
+      ).body.data as Array<Record<string, unknown>>;
+      expect(activity.map((entry) => entry.action)).toEqual([
+        'bap.create',
+        'bap.submit',
+        'bap.approve',
+        'bap.revise',
+      ]);
+      expect(activity[3]).toMatchObject({
+        actorName: expect.any(String),
+        actorRole: 'HEAD_MECHANIC',
+        reason: 'Salah input lampu rem',
+        statusBefore: 'APPROVED',
+        statusAfter: 'SUBMITTED',
+        changes: [
+          {
+            field: 'driverName',
+            label: 'Nama pengemudi',
+            before: 'Rudi',
+            after: 'Budi',
+          },
+          {
+            field: 'items.light-brake.condition',
+            label: expect.any(String),
+            before: 'B',
+            after: 'RB',
+          },
+        ],
+      });
+    });
+
+    it('removing a photo needs a reason and keeps the last driver photo', async () => {
+      await http
+        .delete(`${bap}/attachments/${firstPhoto}`)
+        .set(as('surveyor'))
+        .send({ reason: 'Foto buram' })
+        .expect(409);
+
+      const newPhoto = await uploadFile(
+        http,
+        auth.surveyor,
+        'BAP_DRIVER_PHOTO',
+        {
+          name: 'foto-baru.jpg',
+        },
+      );
+      await http
+        .post(`${bap}/revise`)
+        .set(as('surveyor'))
+        .send({ reason: 'Tambah foto lebih jelas', attachmentIds: [newPhoto] })
+        .expect(200);
+      await http
+        .delete(`${bap}/attachments/${firstPhoto}`)
+        .set(as('surveyor'))
+        .expect(422);
+      const removed = await http
+        .delete(`${bap}/attachments/${firstPhoto}`)
+        .set(as('surveyor'))
+        .send({ reason: 'Foto buram' })
+        .expect(200);
+      expect(removed.body.data.attachments).toEqual([
+        expect.objectContaining({ id: newPhoto }),
+      ]);
+
+      const activity = (
+        await http.get(`${bap}/activity`).set(as('surveyor')).expect(200)
+      ).body.data as Array<Record<string, unknown>>;
+      expect(activity.slice(-2)).toMatchObject([
+        { action: 'bap.revise', attachmentsAdded: ['foto-baru.jpg'] },
+        {
+          action: 'bap.attachment_remove',
+          reason: 'Foto buram',
+          attachmentsRemoved: ['foto.jpg'],
+        },
+      ]);
+    });
+
+    it('deleting the only final BAP reopens the audit; the log keeps the reason', async () => {
+      await http.post(`${bap}/void`).set(as('surveyor')).send({}).expect(422);
+      await http
+        .post(`${bap}/void`)
+        .set(as('surveyor'))
+        .send({ reason: 'BAP dobel, unit salah' })
+        .expect(200);
+      await http.get(bap).set(as('surveyor')).expect(404);
+
+      const audit = await auditOf(truckC);
+      expect(audit).toMatchObject({
+        vehicleInspectionCompletedAt: null,
+        completedAt: null,
+        vehicleInspectionId: null,
+        bap: null,
+      });
+      const log = await ctx.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'bap.void' },
+      });
+      expect(log.metadata).toMatchObject({
+        reason: 'BAP dobel, unit salah',
+        statusBefore: 'SUBMITTED',
+      });
     });
   });
 });

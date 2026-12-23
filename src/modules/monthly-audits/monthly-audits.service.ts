@@ -191,6 +191,22 @@ export class MonthlyAuditsService {
     );
   }
 
+  /**
+   * The audit's only final BAP was deleted: the BAP part is open again, and so is the audit.
+   * The caller decides that no other submitted/approved BAP is left for this audit.
+   */
+  async reopenVehiclePart(auditId: string, db: Db): Promise<void> {
+    await db.monthlyAudit.update({
+      where: { id: auditId },
+      data: {
+        vehicleInspectionCompletedAt: null,
+        completedAt: null,
+        surveyorUserId: null,
+        surveyorName: null,
+      },
+    });
+  }
+
   // ---------------------------------------------------------------- queries
 
   /** Audits of one month (default: this month). This month's rows are created for every active truck. */

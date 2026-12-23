@@ -299,7 +299,7 @@ describe('Attachments: upload, signed URLs, evidence rules (e2e)', () => {
       .expect(404);
   });
 
-  it('BAP: photos can be removed while DRAFT, the driver photo is required to submit, then everything is locked', async () => {
+  it('BAP: photos can be removed while DRAFT, the driver photo is required to submit, then a reason is required and the last driver photo stays', async () => {
     const photo = await uploadFile(http, auth.surveyor, 'BAP_DRIVER_PHOTO');
     const draft = await http
       .post('/api/v1/vehicle-inspections')
@@ -354,9 +354,15 @@ describe('Attachments: upload, signed URLs, evidence rules (e2e)', () => {
       .post(`/api/v1/vehicle-inspections/${bapId}/submit`)
       .set(as('surveyor'))
       .expect(200);
+    // once submitted: a reason is required, and the last driver photo stays (SOP)
     await http
       .delete(`/api/v1/vehicle-inspections/${bapId}/attachments/${again}`)
       .set(as('surveyor'))
+      .expect(422);
+    await http
+      .delete(`/api/v1/vehicle-inspections/${bapId}/attachments/${again}`)
+      .set(as('surveyor'))
+      .send({ reason: 'Foto buram' })
       .expect(409);
   });
 

@@ -39,6 +39,7 @@ export function configureApp(app: INestApplication): void {
       .map((origin) => origin.trim())
       .filter(Boolean),
     credentials: true,
+    exposedHeaders: ['Retry-After'],
   });
 
   app.useGlobalPipes(createValidationPipe());
