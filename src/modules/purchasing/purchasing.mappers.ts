@@ -63,8 +63,15 @@ export const PO_LIST_INCLUDE = {
   invoices: { select: { totalAmount: true, status: true } },
   /** Penerimaan terakhir, untuk kolom "DO terakhir" di daftar PO */
   receipts: {
-    select: { receiptNumber: true, deliveryOrderNumber: true, receivedDate: true },
-    orderBy: [{ receivedDate: 'desc' as const }, { createdAt: 'desc' as const }],
+    select: {
+      receiptNumber: true,
+      deliveryOrderNumber: true,
+      receivedDate: true,
+    },
+    orderBy: [
+      { receivedDate: 'desc' as const },
+      { createdAt: 'desc' as const },
+    ],
     take: 1,
   },
 } satisfies Prisma.PurchaseOrderInclude;
@@ -289,7 +296,9 @@ export function toOrderResponse(
   };
 }
 
-function toLastReceipt(order: OrderWithLines): PurchaseOrderLastReceiptDto | null {
+function toLastReceipt(
+  order: OrderWithLines,
+): PurchaseOrderLastReceiptDto | null {
   const [last] = order.receipts;
   if (!last) {
     return null;

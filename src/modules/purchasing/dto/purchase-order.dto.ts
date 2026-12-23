@@ -596,7 +596,8 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({
     type: PurchaseOrderLastReceiptDto,
     nullable: true,
-    description: 'Penerimaan barang terakhir (No. DO); null kalau belum ada barang datang',
+    description:
+      'Penerimaan barang terakhir (No. DO); null kalau belum ada barang datang',
   })
   lastReceipt: PurchaseOrderLastReceiptDto | null;
   @ApiProperty({
