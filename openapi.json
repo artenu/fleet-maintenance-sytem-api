@@ -3881,6 +3881,323 @@
         ]
       }
     },
+    "/api/v1/purchase-requests": {
+      "get": {
+        "description": "Draft hanya terlihat oleh gudang & Admin.",
+        "operationId": "PurchaseRequestsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Boleh lebih dari satu: ?status=SUBMITTED&status=PARTIALLY_ORDERED",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PurchaseRequestStatus"
+              }
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "No. PR, nama barang, atau keperluan",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daftar permintaan pembelian dari gudang",
+        "tags": [
+          "Purchasing"
+        ]
+      },
+      "post": {
+        "operationId": "PurchaseRequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gudang: buat draft permintaan (barang & jumlah, tanpa supplier & harga)",
+        "tags": [
+          "Purchasing"
+        ]
+      }
+    },
+    "/api/v1/purchase-requests/{id}": {
+      "get": {
+        "operationId": "PurchaseRequestsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Detail permintaan + PO tiap baris",
+        "tags": [
+          "Purchasing"
+        ]
+      },
+      "patch": {
+        "operationId": "PurchaseRequestsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePurchaseRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gudang: ubah draft / permintaan yang ditolak (kembali menjadi draft)",
+        "tags": [
+          "Purchasing"
+        ]
+      }
+    },
+    "/api/v1/purchase-requests/{id}/submit": {
+      "post": {
+        "operationId": "PurchaseRequestsController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gudang: kirim draft ke Purchasing",
+        "tags": [
+          "Purchasing"
+        ]
+      }
+    },
+    "/api/v1/purchase-requests/{id}/cancel": {
+      "post": {
+        "operationId": "PurchaseRequestsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gudang: batalkan draft / terkirim / ditolak, selama belum ada yang di-PO",
+        "tags": [
+          "Purchasing"
+        ]
+      }
+    },
+    "/api/v1/purchase-requests/{id}/reject": {
+      "post": {
+        "operationId": "PurchaseRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Purchasing: tolak dengan alasan, selama belum ada yang di-PO; gudang bisa memperbaiki",
+        "tags": [
+          "Purchasing"
+        ]
+      }
+    },
     "/api/v1/purchase-orders": {
       "get": {
         "description": "Harga dan total hanya untuk Finance.",
@@ -4012,7 +4329,7 @@
             "bearer": []
           }
         ],
-        "summary": "Gudang: buat draft PO (tanpa harga)",
+        "summary": "Purchasing: buat draft PO (tanpa harga), biasanya dari baris permintaan gudang (requestItemIds)",
         "tags": [
           "Purchasing"
         ]
@@ -4092,7 +4409,7 @@
             "bearer": []
           }
         ],
-        "summary": "Gudang: ubah draft / PO yang ditolak (kembali menjadi draft)",
+        "summary": "Purchasing: ubah draft / PO yang ditolak (kembali menjadi draft)",
         "tags": [
           "Purchasing"
         ]
@@ -4128,7 +4445,7 @@
             "bearer": []
           }
         ],
-        "summary": "Gudang: ajukan draft ke Finance untuk disetujui",
+        "summary": "Purchasing: ajukan draft ke Kepala Finance untuk disetujui",
         "tags": [
           "Purchasing"
         ]
@@ -4174,7 +4491,7 @@
             "bearer": []
           }
         ],
-        "summary": "Batalkan PO. Gudang: draft / diajukan / ditolak. Finance: diajukan / disetujui (belum ada barang)",
+        "summary": "Batalkan PO; baris permintaan gudang kembali ke Purchasing. Purchasing: draft / diajukan / ditolak. Kepala Finance: juga disetujui (belum ada barang)",
         "tags": [
           "Purchasing"
         ]
@@ -4266,7 +4583,7 @@
             "bearer": []
           }
         ],
-        "summary": "Finance: tolak dengan alasan; gudang bisa merevisi",
+        "summary": "Kepala Finance: tolak dengan alasan; Purchasing bisa merevisi",
         "tags": [
           "Purchasing"
         ]
@@ -10561,6 +10878,113 @@
           "notes"
         ]
       },
+      "PurchaseRequestStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "SUBMITTED",
+          "PARTIALLY_ORDERED",
+          "ORDERED",
+          "REJECTED",
+          "CANCELLED"
+        ]
+      },
+      "InventoryItemKind": {
+        "type": "string",
+        "enum": [
+          "PART",
+          "TIRE",
+          "SERVICE"
+        ],
+        "description": "PART: stok bertambah; TIRE: isi nomor seri tiap ban saat diterima; SERVICE: pilih ban yang kembali"
+      },
+      "PurchaseItemSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string",
+            "example": "OIL-ENGINE-15W40"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryUnit"
+              }
+            ]
+          },
+          "kind": {
+            "description": "PART: stok bertambah; TIRE: isi nomor seri tiap ban saat diterima; SERVICE: pilih ban yang kembali",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryItemKind"
+              }
+            ]
+          },
+          "packName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Drum"
+          },
+          "packSize": {
+            "type": "number",
+            "nullable": true,
+            "example": 209
+          }
+        },
+        "required": [
+          "id",
+          "itemCode",
+          "name",
+          "partNumber",
+          "unit",
+          "kind",
+          "packName",
+          "packSize"
+        ]
+      },
+      "RequestLineTireDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID ban"
+          },
+          "serialNumber": {
+            "type": "string",
+            "example": "BX-4001"
+          },
+          "size": {
+            "type": "string",
+            "nullable": true,
+            "example": "11.00R20"
+          },
+          "retreadStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RetreadStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "serialNumber",
+          "size",
+          "retreadStatus"
+        ]
+      },
       "PurchaseOrderStatus": {
         "type": "string",
         "enum": [
@@ -10572,6 +10996,279 @@
           "REJECTED",
           "CANCELLED",
           "CLOSED"
+        ]
+      },
+      "RequestLineOrderDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNumber": {
+            "type": "string",
+            "example": "PO-202612-0007"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderStatus"
+              }
+            ]
+          },
+          "supplierName": {
+            "type": "string",
+            "example": "DGMI"
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "poNumber",
+          "status",
+          "supplierName"
+        ]
+      },
+      "PurchaseRequestLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item": {
+            "$ref": "#/components/schemas/PurchaseItemSummaryDto"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 4
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "tires": {
+            "description": "Jasa vulkanisir: ban yang dikirim ke vendor",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestLineTireDto"
+            }
+          },
+          "order": {
+            "nullable": true,
+            "description": "PO yang memuat baris ini; null = belum dibuatkan PO",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestLineOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "item",
+          "quantity",
+          "notes",
+          "tires",
+          "order"
+        ]
+      },
+      "PurchaseRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestNumber": {
+            "type": "string",
+            "example": "PR-202612-0001"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseRequestStatus"
+              }
+            ]
+          },
+          "neededDate": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "description": "Tanggal dibutuhkan sudah lewat dan belum semua di-PO"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "lineCount": {
+            "type": "number",
+            "example": 3
+          },
+          "orderedLineCount": {
+            "type": "number",
+            "example": 1,
+            "description": "Baris yang sudah masuk PO"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdByRole": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "decidedByRole": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
+          },
+          "statusReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Alasan ditolak / dibatalkan"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "requestNumber",
+          "status",
+          "neededDate",
+          "isOverdue",
+          "notes",
+          "lineCount",
+          "orderedLineCount",
+          "createdByName",
+          "createdByRole",
+          "createdAt",
+          "submittedAt",
+          "decidedAt",
+          "decidedByName",
+          "decidedByRole",
+          "statusReason",
+          "updatedAt",
+          "items"
+        ]
+      },
+      "PurchaseRequestLineInputDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 4,
+            "description": "Dalam satuan stok barang"
+          },
+          "tireIds": {
+            "description": "Wajib untuk jasa vulkanisir (SERVICE): ban yang dikirim ke vendor. quantity = jumlah ban",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "notes": {
+            "type": "string",
+            "example": "Ban head B 9145 BEL posisi H3-H6",
+            "description": "Keperluan barang ini"
+          }
+        },
+        "required": [
+          "itemId",
+          "quantity"
+        ]
+      },
+      "CreatePurchaseRequestDto": {
+        "type": "object",
+        "properties": {
+          "neededDate": {
+            "type": "string",
+            "example": "2026-12-30",
+            "description": "Kapan barang dibutuhkan; tidak boleh lewat"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "neededDate",
+          "items"
+        ]
+      },
+      "UpdatePurchaseRequestDto": {
+        "type": "object",
+        "properties": {
+          "neededDate": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLineInputDto"
+            }
+          }
+        }
+      },
+      "PurchaseRequestReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Stok oli masih cukup sampai bulan depan"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PurchaseSupplierDto": {
@@ -10653,70 +11350,6 @@
           "receivedValue",
           "invoicedAmount",
           "uninvoicedAmount"
-        ]
-      },
-      "InventoryItemKind": {
-        "type": "string",
-        "enum": [
-          "PART",
-          "TIRE",
-          "SERVICE"
-        ],
-        "description": "PART: stok bertambah; TIRE: isi nomor seri tiap ban saat diterima; SERVICE: pilih ban yang kembali"
-      },
-      "PurchaseItemSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "itemCode": {
-            "type": "string",
-            "example": "OIL-ENGINE-15W40"
-          },
-          "name": {
-            "type": "string"
-          },
-          "partNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "unit": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/InventoryUnit"
-              }
-            ]
-          },
-          "kind": {
-            "description": "PART: stok bertambah; TIRE: isi nomor seri tiap ban saat diterima; SERVICE: pilih ban yang kembali",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/InventoryItemKind"
-              }
-            ]
-          },
-          "packName": {
-            "type": "string",
-            "nullable": true,
-            "example": "Drum"
-          },
-          "packSize": {
-            "type": "number",
-            "nullable": true,
-            "example": 209
-          }
-        },
-        "required": [
-          "id",
-          "itemCode",
-          "name",
-          "partNumber",
-          "unit",
-          "kind",
-          "packName",
-          "packSize"
         ]
       },
       "PriceBasis": {
@@ -10814,6 +11447,29 @@
           "rejectReason"
         ]
       },
+      "PurchaseLineRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID baris permintaan"
+          },
+          "purchaseRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestNumber": {
+            "type": "string",
+            "example": "PR-202612-0001"
+          }
+        },
+        "required": [
+          "id",
+          "purchaseRequestId",
+          "requestNumber"
+        ]
+      },
       "PurchaseOrderLineDto": {
         "type": "object",
         "properties": {
@@ -10899,6 +11555,13 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseLineTireDto"
             }
+          },
+          "requests": {
+            "description": "Permintaan gudang yang dipenuhi baris ini",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineRequestDto"
+            }
           }
         },
         "required": [
@@ -10917,7 +11580,31 @@
           "netUnitPrice",
           "lineTotal",
           "priceListPrice",
-          "tires"
+          "tires",
+          "requests"
+        ]
+      },
+      "PurchaseOrderLastReceiptDto": {
+        "type": "object",
+        "properties": {
+          "receiptNumber": {
+            "type": "string",
+            "example": "GR-202612-0001"
+          },
+          "deliveryOrderNumber": {
+            "type": "string",
+            "example": "SJ/DGMI/12/0045"
+          },
+          "receivedDate": {
+            "type": "string",
+            "example": "2026-12-23",
+            "format": "date"
+          }
+        },
+        "required": [
+          "receiptNumber",
+          "deliveryOrderNumber",
+          "receivedDate"
         ]
       },
       "ReceivedTireDto": {
@@ -11224,6 +11911,16 @@
               "$ref": "#/components/schemas/PurchaseOrderLineDto"
             }
           },
+          "lastReceipt": {
+            "nullable": true,
+            "description": "Penerimaan barang terakhir (No. DO); null kalau belum ada barang datang",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderLastReceiptDto"
+              }
+            ]
+          },
           "receipts": {
             "description": "Hanya di detail PO",
             "type": "array",
@@ -11264,6 +11961,7 @@
           "statusReason",
           "sentAt",
           "items",
+          "lastReceipt",
           "receipts",
           "invoices"
         ]
@@ -11282,6 +11980,14 @@
           },
           "tireIds": {
             "description": "Wajib untuk jasa (SERVICE, mis. vulkanisir): ban yang dikirim ke vendor, harus berlokasi RETREAD. quantity = jumlah ban",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requestItemIds": {
+            "description": "Baris permintaan gudang (PurchaseRequestLine.id) yang dipenuhi baris ini; barangnya harus sama. Jasa vulkanisir tanpa tireIds memakai ban dari permintaan",
             "type": "array",
             "items": {
               "type": "string",

@@ -21,7 +21,6 @@ import {
   parseDateOnly,
   todayInTimeZone,
 } from '../../common/utils/date.js';
-import { assertWarehouseHead } from '../../common/access/warehouse-head.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { ItemPricesService } from '../inventory/item-prices.service.js';
@@ -43,6 +42,10 @@ import { retreadSendBlockReason } from '../tires/rules/tire-rules.js';
 import { TireOperationsService } from '../tires/tire-operations.service.js';
 import { nextDocumentNumber } from './purchase-numbers.js';
 import {
+  PurchaseRequestsService,
+  type RequestLinks,
+} from './purchase-requests.service.js';
+import {
   INVOICE_INCLUDE,
   PO_LIST_INCLUDE,
   RECEIPT_INCLUDE,
@@ -53,7 +56,7 @@ import {
 import {
   canSeePurchasePrices,
   FINANCE_HEAD_ROLES,
-  WAREHOUSE_ROLES,
+  PURCHASING_ROLES,
 } from './purchasing.roles.js';
 import {
   AWAITING_GOODS,
@@ -77,9 +80,9 @@ const STATUS_LABEL: Record<PurchaseOrderStatus, string> = {
   CLOSED: 'ditutup',
 };
 
-/** Gudang may cancel before approval; Finance may also cancel an approved PO with nothing received. */
-const CANCELLABLE: Record<'warehouse' | 'finance', PurchaseOrderStatus[]> = {
-  warehouse: [
+/** Purchasing may cancel before approval; Kepala Finance may also cancel an approved PO with nothing received. */
+const CANCELLABLE: Record<'purchasing' | 'finance', PurchaseOrderStatus[]> = {
+  purchasing: [
     PurchaseOrderStatus.DRAFT,
     PurchaseOrderStatus.SUBMITTED,
     PurchaseOrderStatus.REJECTED,
@@ -87,7 +90,17 @@ const CANCELLABLE: Record<'warehouse' | 'finance', PurchaseOrderStatus[]> = {
   finance: [PurchaseOrderStatus.SUBMITTED, PurchaseOrderStatus.APPROVED],
 };
 
-/** Purchase orders: drafted by the warehouse without prices, priced & approved by Finance. */
+const requestIdsOf = (links: RequestLinks): string[] =>
+  [...links.values()].map((link) => link.requestId);
+
+const requestNumbersOf = (links: RequestLinks): string[] => [
+  ...new Set([...links.values()].map((link) => link.requestNumber)),
+];
+
+/**
+ * Purchase orders: Purchasing (Finance) drafts them, mostly from the warehouse's
+ * requests, and Kepala Finance prices & approves them.
+ */
 @Injectable()
 export class PurchaseOrdersService {
   private readonly prisma: PrismaService;
@@ -96,6 +109,7 @@ export class PurchaseOrdersService {
   private readonly attachments: AttachmentsService;
   private readonly auditLogs: AuditLogsService;
   private readonly tireOperations: TireOperationsService;
+  private readonly requests: PurchaseRequestsService;
   private readonly timeZone: string;
 
   constructor(
@@ -105,6 +119,7 @@ export class PurchaseOrdersService {
     attachments: AttachmentsService,
     auditLogs: AuditLogsService,
     tireOperations: TireOperationsService,
+    requests: PurchaseRequestsService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
     this.prisma = prisma;
@@ -113,6 +128,7 @@ export class PurchaseOrdersService {
     this.attachments = attachments;
     this.auditLogs = auditLogs;
     this.tireOperations = tireOperations;
+    this.requests = requests;
     this.timeZone = config.get('APP_TIMEZONE', { infer: true });
   }
 
@@ -219,7 +235,7 @@ export class PurchaseOrdersService {
     return order;
   }
 
-  // ---------------------------------------------------------------- gudang
+  // ---------------------------------------------------------------- Purchasing
 
   async create(
     dto: CreatePurchaseOrderDto,
@@ -228,12 +244,13 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrderResponseDto> {
     const supplier = await this.activeSupplier(dto.supplierId);
     this.assertDeliveryDate(dto.requestedDeliveryDate);
-    await this.assertItems(dto.items);
+    const lines = await this.withRequestLines(dto.items);
+    await this.assertItems(lines);
     await this.assertSupplierSells(
       supplier,
-      dto.items.map((line) => line.itemId),
+      lines.map((line) => line.itemId),
     );
-    const id = await this.prisma.$transaction(async (tx) => {
+    const { order, links } = await this.prisma.$transaction(async (tx) => {
       const order = await tx.purchaseOrder.create({
         data: {
           poNumber: await nextDocumentNumber(tx, 'PO', this.today()),
@@ -245,13 +262,19 @@ export class PurchaseOrdersService {
           createdByUserId: actor.id,
           createdByName: actor.name,
           createdByRole: actor.role,
-          items: { create: this.lineRows(dto.items) },
+          items: { create: this.lineRows(lines) },
         },
+        include: { items: { select: { id: true, itemId: true } } },
       });
-      return order.id;
+      const links = await this.linkRequests(tx, order.id, order.items, lines);
+      return { order, links };
     });
-    await this.audit('purchase_order.create', id, actor, ip);
-    return this.findOne(id, actor);
+    await this.audit('purchase_order.create', order.id, actor, ip, {
+      poNumber: order.poNumber,
+      requestNumbers: requestNumbersOf(links),
+    });
+    await this.requests.logOrderChanges(new Map(), links, order, actor, ip);
+    return this.findOne(order.id, actor);
   }
 
   /** Only a draft or a rejected PO can change; a rejected PO goes back to draft. */
@@ -274,14 +297,18 @@ export class PurchaseOrdersService {
     if (dto.requestedDeliveryDate) {
       this.assertDeliveryDate(dto.requestedDeliveryDate);
     }
-    if (dto.items) {
-      await this.assertItems(dto.items, order.id);
+    const lines = dto.items
+      ? await this.withRequestLines(dto.items, order.id)
+      : undefined;
+    if (lines) {
+      await this.assertItems(lines, order.id);
     }
     await this.assertSupplierSells(
       supplier,
-      (dto.items ?? order.items).map((line) => line.itemId),
+      (lines ?? order.items).map((line) => line.itemId),
     );
-    await this.prisma.$transaction(async (tx) => {
+    const before = await this.requests.linksOf(this.prisma, order.id);
+    const after = await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, order.id, order.status, {
         status: PurchaseOrderStatus.DRAFT,
         statusReason: null,
@@ -295,18 +322,31 @@ export class PurchaseOrdersService {
         deliveryAddress: dto.deliveryAddress,
         notes: dto.notes,
       });
-      if (dto.items) {
-        await tx.purchaseOrderItem.deleteMany({
-          where: { purchaseOrderId: order.id },
-        });
-        for (const row of this.lineRows(dto.items)) {
+      if (!lines) {
+        return before;
+      }
+      // removing the lines frees their request lines (ON DELETE SET NULL)
+      await tx.purchaseOrderItem.deleteMany({
+        where: { purchaseOrderId: order.id },
+      });
+      const created: Array<{ id: string; itemId: string }> = [];
+      for (const row of this.lineRows(lines)) {
+        created.push(
           await tx.purchaseOrderItem.create({
             data: { ...row, purchaseOrderId: order.id },
-          });
-        }
+            select: { id: true, itemId: true },
+          }),
+        );
       }
+      const after = await this.linkRequests(tx, order.id, created, lines);
+      await this.requests.syncStatuses(tx, requestIdsOf(before));
+      return after;
     });
-    await this.audit('purchase_order.update', id, actor, ip);
+    await this.audit('purchase_order.update', id, actor, ip, {
+      poNumber: order.poNumber,
+      requestNumbers: requestNumbersOf(after),
+    });
+    await this.requests.logOrderChanges(before, after, order, actor, ip);
     return this.findOne(id, actor);
   }
 
@@ -317,7 +357,6 @@ export class PurchaseOrdersService {
   ): Promise<PurchaseOrderResponseDto> {
     const order = await this.getOrThrow(id);
     this.assertStatus(order.status, [PurchaseOrderStatus.DRAFT]);
-    await assertWarehouseHead(this.prisma, actor, 'PO diajukan ke Finance');
     this.assertDeliveryDate(formatDateOnly(order.requestedDeliveryDate));
     await this.prisma.$transaction((tx) =>
       this.transition(tx, id, order.status, {
@@ -338,10 +377,11 @@ export class PurchaseOrdersService {
     const order = await this.getOrThrow(id);
     // Admin holds both hats, so it may cancel in any of the two sets of states.
     const allowed = [
-      ...(WAREHOUSE_ROLES.includes(actor.role) ? CANCELLABLE.warehouse : []),
+      ...(PURCHASING_ROLES.includes(actor.role) ? CANCELLABLE.purchasing : []),
       ...(FINANCE_HEAD_ROLES.includes(actor.role) ? CANCELLABLE.finance : []),
     ];
     this.assertStatus(order.status, allowed);
+    const before = await this.requests.linksOf(this.prisma, order.id);
     await this.prisma.$transaction(async (tx) => {
       await this.transition(tx, id, order.status, {
         status: PurchaseOrderStatus.CANCELLED,
@@ -349,10 +389,14 @@ export class PurchaseOrdersService {
         ...this.decidedBy(actor),
       });
       await this.returnUnsentTires(tx, order, actor);
+      // the requested goods go back to Purchasing's list
+      await this.requests.detachOrder(tx, order.id);
+      await this.requests.syncStatuses(tx, requestIdsOf(before));
     });
     await this.audit('purchase_order.cancel', id, actor, ip, {
       reason: dto.reason,
     });
+    await this.requests.logOrderChanges(before, new Map(), order, actor, ip);
     return this.findOne(id, actor);
   }
 
@@ -530,6 +574,61 @@ export class PurchaseOrdersService {
   }
 
   // ---------------------------------------------------------------- internals
+
+  /**
+   * Check the request lines each PO line fills: same item, sent to Purchasing, not
+   * on another PO. A retread line without tires takes the requested tires.
+   */
+  private async withRequestLines(
+    lines: PurchaseOrderLineInputDto[],
+    currentOrderId?: string,
+  ): Promise<PurchaseOrderLineInputDto[]> {
+    const requested = await this.requests.linesForOrder(
+      lines.flatMap((line) => line.requestItemIds ?? []),
+      currentOrderId,
+    );
+    return lines.map((line, index) => {
+      const sources = (line.requestItemIds ?? []).map((requestItemId) =>
+        requested.get(requestItemId),
+      );
+      if (sources.some((source) => source?.itemId !== line.itemId)) {
+        this.invalid(
+          `items.${index}.requestItemIds`,
+          'Baris permintaan harus untuk barang yang sama dengan baris PO',
+        );
+      }
+      const requestedTires = sources.flatMap((source) => source?.tireIds ?? []);
+      if (line.tireIds !== undefined || requestedTires.length === 0) {
+        return line;
+      }
+      return {
+        itemId: line.itemId,
+        quantity: line.quantity,
+        notes: line.notes,
+        requestItemIds: line.requestItemIds,
+        tireIds: requestedTires,
+      };
+    });
+  }
+
+  /** Point the request lines at the new PO lines and move their requests on. */
+  private async linkRequests(
+    tx: Tx,
+    purchaseOrderId: string,
+    created: Array<{ id: string; itemId: string }>,
+    lines: PurchaseOrderLineInputDto[],
+  ): Promise<RequestLinks> {
+    const lineIdByItem = new Map(created.map((row) => [row.itemId, row.id]));
+    for (const line of lines) {
+      const lineId = lineIdByItem.get(line.itemId);
+      if (lineId) {
+        await this.requests.attach(tx, lineId, line.requestItemIds ?? []);
+      }
+    }
+    const links = await this.requests.linksOf(tx, purchaseOrderId);
+    await this.requests.syncStatuses(tx, requestIdsOf(links));
+    return links;
+  }
 
   /** Compare-and-set on the status: a concurrent change loses with 409. */
   async transition(

@@ -23,6 +23,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed:demo": "tsc -p tsconfig.build.json && node dist/scripts/seed-demo.js",
+    "db:seed:tires": "tsc -p tsconfig.build.json && node dist/scripts/seed-tires-dummy.js",
+    "db:seed:suppliers": "tsc -p tsconfig.build.json && node dist/scripts/seed-suppliers-dummy.js",
     "db:studio": "prisma studio",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/scripts/export-openapi.js",
     "prebuild": "prisma generate",

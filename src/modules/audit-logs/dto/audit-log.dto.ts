@@ -37,6 +37,7 @@ export const MODULE_ACTION_PREFIXES: Record<AuditLogModule, string[]> = {
     'service_work',
   ],
   PURCHASING: [
+    'purchase_request',
     'purchase_order',
     'goods_receipt',
     'supplier',

@@ -15,6 +15,7 @@ import type {
   PriceSuggestionDto,
   PurchaseItemSummaryDto,
   PurchaseOrderLineDto,
+  PurchaseOrderLastReceiptDto,
   PurchaseOrderResponseDto,
   PurchaseOrderTotalsDto,
   PurchaseSupplierDto,
@@ -49,10 +50,30 @@ export const PO_LIST_INCLUDE = {
         include: { tire: { select: LINE_TIRE_SELECT } },
         orderBy: { tire: { serialNumber: 'asc' as const } },
       },
+      requestItems: {
+        select: {
+          id: true,
+          purchaseRequestId: true,
+          purchaseRequest: { select: { requestNumber: true } },
+        },
+      },
     },
     orderBy: { id: 'asc' as const },
   },
   invoices: { select: { totalAmount: true, status: true } },
+  /** Penerimaan terakhir, untuk kolom "DO terakhir" di daftar PO */
+  receipts: {
+    select: {
+      receiptNumber: true,
+      deliveryOrderNumber: true,
+      receivedDate: true,
+    },
+    orderBy: [
+      { receivedDate: 'desc' as const },
+      { createdAt: 'desc' as const },
+    ],
+    take: 1,
+  },
 } satisfies Prisma.PurchaseOrderInclude;
 
 export const RECEIPT_INCLUDE = {
@@ -170,6 +191,11 @@ function toLine(
       returnedAt: formatDateOnly(returnedAt),
       rejectReason,
     })),
+    requests: line.requestItems.map((request) => ({
+      id: request.id,
+      purchaseRequestId: request.purchaseRequestId,
+      requestNumber: request.purchaseRequest.requestNumber,
+    })),
   };
 }
 
@@ -255,6 +281,7 @@ export function toOrderResponse(
     statusReason: order.statusReason,
     sentAt: order.sentAt,
     items: order.items.map((line) => toLine(line, view.showPrices, priceList)),
+    lastReceipt: toLastReceipt(order),
     receipts: view.receipts ?? [],
     invoices: view.showPrices
       ? (view.invoices ?? []).map((invoice) => ({
@@ -266,6 +293,20 @@ export function toOrderResponse(
           dueDate: formatDateOnly(invoice.dueDate),
         }))
       : [],
+  };
+}
+
+function toLastReceipt(
+  order: OrderWithLines,
+): PurchaseOrderLastReceiptDto | null {
+  const [last] = order.receipts;
+  if (!last) {
+    return null;
+  }
+  return {
+    receiptNumber: last.receiptNumber,
+    deliveryOrderNumber: last.deliveryOrderNumber,
+    receivedDate: formatDateOnly(last.receivedDate),
   };
 }
 
