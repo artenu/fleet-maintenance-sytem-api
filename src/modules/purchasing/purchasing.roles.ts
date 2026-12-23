@@ -17,10 +17,16 @@ export const FINANCE_HEAD_ROLES: UserRole[] = [
   UserRole.FINANCE_HEAD,
 ];
 
-/** Gudang knows the stock: drafts POs (no prices) and receives goods with the DO. */
+/** Gudang knows the stock: lists what to buy (purchase request) and receives goods with the DO. */
 export const WAREHOUSE_ROLES: UserRole[] = [
   UserRole.ADMIN,
   ...WAREHOUSE_DIVISION,
+];
+
+/** Purchasing (the Finance division) turns requests into POs; Kepala Finance approves them. */
+export const PURCHASING_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  ...FINANCE_DIVISION,
 ];
 
 /** Read POs & receipts (prices hidden for the warehouse and mechanics). */

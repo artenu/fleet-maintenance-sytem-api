@@ -1,9 +1,9 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 
-/** PO-202612-0001 / GR-202612-0001: counter per prefix and month, inside the caller's transaction. */
+/** PR-202612-0001 / PO-202612-0001 / GR-202612-0001: counter per prefix and month, inside the caller's transaction. */
 export async function nextDocumentNumber(
   tx: Prisma.TransactionClient,
-  prefix: 'PO' | 'GR',
+  prefix: 'PR' | 'PO' | 'GR',
   date: string,
 ): Promise<string> {
   const period = date.slice(0, 7).replace('-', '');

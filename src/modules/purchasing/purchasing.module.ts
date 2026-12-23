@@ -5,17 +5,19 @@ import { ServicePlansModule } from '../service-plans/service-plans.module.js';
 import { TiresModule } from '../tires/tires.module.js';
 import { GoodsReceiptsService } from './goods-receipts.service.js';
 import { PurchaseOrdersService } from './purchase-orders.service.js';
+import { PurchaseRequestsService } from './purchase-requests.service.js';
 import { PurchasingReportsService } from './purchasing-reports.service.js';
 import {
   GoodsReceiptsController,
   PurchaseOrdersController,
+  PurchaseRequestsController,
   PurchasingReportsController,
   SupplierInvoicesController,
   SupplierPaymentsController,
 } from './purchasing.controllers.js';
 import { SupplierInvoicesService } from './supplier-invoices.service.js';
 
-/** PO → DO (goods receipt) → supplier invoice → payment. */
+/** Request (gudang) → PO (Purchasing) → DO (goods receipt) → supplier invoice → payment. */
 @Module({
   imports: [
     InventoryModule,
@@ -24,6 +26,7 @@ import { SupplierInvoicesService } from './supplier-invoices.service.js';
     TiresModule,
   ],
   controllers: [
+    PurchaseRequestsController,
     PurchaseOrdersController,
     GoodsReceiptsController,
     SupplierInvoicesController,
@@ -31,6 +34,7 @@ import { SupplierInvoicesService } from './supplier-invoices.service.js';
     PurchasingReportsController,
   ],
   providers: [
+    PurchaseRequestsService,
     PurchaseOrdersService,
     GoodsReceiptsService,
     SupplierInvoicesService,

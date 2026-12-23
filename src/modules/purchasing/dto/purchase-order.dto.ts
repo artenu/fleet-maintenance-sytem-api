@@ -32,7 +32,7 @@ import {
 } from '../../../generated/prisma/enums.js';
 import { AttachmentResponseDto } from '../../attachments/dto/attachment.dto.js';
 
-// ---------------------------------------------------------------- input (gudang)
+// ---------------------------------------------------------------- input (Purchasing)
 
 export class PurchaseOrderLineInputDto {
   @ApiProperty({ format: 'uuid' })
@@ -57,6 +57,18 @@ export class PurchaseOrderLineInputDto {
   @ArrayMaxSize(100)
   @IsUUID('all', { each: true })
   tireIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Baris permintaan gudang (PurchaseRequestLine.id) yang dipenuhi baris ini; barangnya harus sama. Jasa vulkanisir tanpa tireIds memakai ban dari permintaan',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  requestItemIds?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -360,6 +372,13 @@ export class ReceivedTireDto {
   rejectReason: string | null;
 }
 
+export class PurchaseLineRequestDto {
+  @ApiProperty({ format: 'uuid', description: 'ID baris permintaan' })
+  id: string;
+  @ApiProperty({ format: 'uuid' }) purchaseRequestId: string;
+  @ApiProperty({ example: 'PR-202612-0001' }) requestNumber: string;
+}
+
 export class PurchaseOrderLineDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ type: PurchaseItemSummaryDto }) item: PurchaseItemSummaryDto;
@@ -426,6 +445,11 @@ export class PurchaseOrderLineDto {
     description: 'SERVICE (vulkanisir): ban yang dikirim ke vendor',
   })
   tires: PurchaseLineTireDto[];
+  @ApiProperty({
+    type: [PurchaseLineRequestDto],
+    description: 'Permintaan gudang yang dipenuhi baris ini',
+  })
+  requests: PurchaseLineRequestDto[];
 }
 
 export class PurchaseOrderTotalsDto {
@@ -489,6 +513,12 @@ export class PurchaseOrderInvoiceSummaryDto {
   })
   status: SupplierInvoiceStatus;
   @ApiProperty({ example: '2027-01-15' }) dueDate: string;
+}
+
+export class PurchaseOrderLastReceiptDto {
+  @ApiProperty({ example: 'GR-202612-0001' }) receiptNumber: string;
+  @ApiProperty({ example: 'SJ/DGMI/12/0045' }) deliveryOrderNumber: string;
+  @ApiProperty({ example: '2026-12-23', format: 'date' }) receivedDate: string;
 }
 
 export class PurchaseOrderResponseDto {
@@ -563,6 +593,12 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   sentAt: Date | null;
   @ApiProperty({ type: [PurchaseOrderLineDto] }) items: PurchaseOrderLineDto[];
+  @ApiProperty({
+    type: PurchaseOrderLastReceiptDto,
+    nullable: true,
+    description: 'Penerimaan barang terakhir (No. DO); null kalau belum ada barang datang',
+  })
+  lastReceipt: PurchaseOrderLastReceiptDto | null;
   @ApiProperty({
     type: [GoodsReceiptResponseDto],
     description: 'Hanya di detail PO',

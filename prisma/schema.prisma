@@ -22,17 +22,17 @@ datasource db {
 enum UserRole {
   /// Admin Sistem: semua akses, kelola user & master data
   ADMIN
-  /// Kepala Finance: setujui/tolak/tutup PO, lepas tagihan, batalkan pembayaran
+  /// Kepala Finance: setujui/tolak/tutup PO, lepas tagihan, batalkan pembayaran (juga Purchasing)
   FINANCE_HEAD
-  /// Staf Finance: harga, tagihan, pembayaran, penjualan ban afkir
+  /// Staf Finance (Purchasing): buat PO dari permintaan gudang, tagihan, pembayaran, penjualan ban afkir
   FINANCE
   /// Kepala Mekanik: approve BAP, toleransi +5.000 KM, dispensasi audit, AFKIR
   HEAD_MECHANIC
   /// Mekanik (dulu SURVEYOR): aksi ban, sasis, inspeksi ban, isi BAP
   MECHANIC
-  /// Kepala Gudang: ajukan PO, stok opname, AFKIR ban gudang
+  /// Kepala Gudang: permintaan pembelian, stok opname, AFKIR ban gudang
   WAREHOUSE_HEAD
-  /// Staf Gudang: draft PO, terima barang, barang keluar, catat servis
+  /// Staf Gudang: permintaan pembelian, terima barang, barang keluar, catat servis
   WAREHOUSE_ADMIN
   /// Direktur / manajemen: hanya melihat, termasuk harga & rekap
   VIEWER
@@ -443,13 +443,15 @@ model Tire {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  brand          TireBrand               @relation(fields: [brandId], references: [id])
-  inventoryItem  InventoryItem?          @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
-  supplier       Supplier?               @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  receiptItem    GoodsReceiptItem?       @relation(fields: [goodsReceiptItemId], references: [id], onDelete: Restrict)
+  brand          TireBrand                 @relation(fields: [brandId], references: [id])
+  inventoryItem  InventoryItem?            @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  supplier       Supplier?                 @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  receiptItem    GoodsReceiptItem?         @relation(fields: [goodsReceiptItemId], references: [id], onDelete: Restrict)
   retreadLines   PurchaseOrderItemTire[]
-  currentVehicle Vehicle?                @relation("TireCurrentVehicle", fields: [currentVehicleId], references: [id], onDelete: SetNull)
-  currentChassis Chassis?                @relation("TireCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
+  /// Permintaan vulkanisir dari gudang yang memuat ban ini
+  requestLines   PurchaseRequestItemTire[]
+  currentVehicle Vehicle?                  @relation("TireCurrentVehicle", fields: [currentVehicleId], references: [id], onDelete: SetNull)
+  currentChassis Chassis?                  @relation("TireCurrentChassis", fields: [currentChassisId], references: [id], onDelete: SetNull)
   events         TireEvent[]
   inspections    TireInspection[]
 
@@ -764,6 +766,7 @@ model InventoryItem {
   movements    InventoryStockMovement[]
   servicePlans ServicePlan[]
   poItems      PurchaseOrderItem[]
+  requestItems PurchaseRequestItem[]
   receiptItems GoodsReceiptItem[]
   workItems    WorkOrderItem[]
 
@@ -1045,7 +1048,7 @@ model Attachment {
 // ============================================================
 
 enum PurchaseOrderStatus {
-  /// Gudang is still editing; no prices yet
+  /// Purchasing is still editing; no prices yet
   DRAFT
   /// Waiting for Finance approval
   SUBMITTED
@@ -1076,6 +1079,85 @@ enum PaymentMethod {
 }
 
 /// One order to one supplier. Prices & totals are null until Finance approves.
+/// Permintaan pembelian dari gudang; Purchasing (Finance) yang membuat PO-nya
+enum PurchaseRequestStatus {
+  /// Gudang masih menyusun
+  DRAFT
+  /// Sudah dikirim ke Purchasing, belum ada yang dibuatkan PO
+  SUBMITTED
+  /// Sebagian barang sudah masuk PO
+  PARTIALLY_ORDERED
+  /// Semua barang sudah masuk PO
+  ORDERED
+  /// Ditolak Purchasing (gudang bisa memperbaiki lalu mengirim ulang)
+  REJECTED
+  CANCELLED
+}
+
+/// Gudang mendaftar barang yang perlu dibeli (tanpa supplier & harga)
+model PurchaseRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  /// PR-YYYYMM-0001
+  requestNumber   String                @unique @map("request_number")
+  status          PurchaseRequestStatus @default(DRAFT)
+  /// Kapan barang dibutuhkan gudang
+  neededDate      DateTime              @map("needed_date") @db.Date
+  notes           String?
+  createdByUserId String?               @map("created_by_user_id") @db.Uuid
+  createdByName   String?               @map("created_by_name")
+  createdByRole   UserRole?             @map("created_by_role")
+  submittedAt     DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  decidedAt       DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decidedByUserId String?               @map("decided_by_user_id") @db.Uuid
+  decidedByName   String?               @map("decided_by_name")
+  decidedByRole   UserRole?             @map("decided_by_role")
+  /// Alasan ditolak / dibatalkan
+  statusReason    String?               @map("status_reason")
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  items PurchaseRequestItem[]
+
+  @@index([status, neededDate])
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestItem {
+  id                  String  @id @default(uuid()) @db.Uuid
+  purchaseRequestId   String  @map("purchase_request_id") @db.Uuid
+  itemId              String  @map("item_id") @db.Uuid
+  quantity            Decimal @db.Decimal(12, 3)
+  /// Keperluan, mis. "Ban head B 9145 BEL H3-H6"
+  notes               String?
+  /// Diisi saat Purchasing memasukkannya ke PO; kosong lagi jika PO dibatalkan
+  purchaseOrderItemId String? @map("purchase_order_item_id") @db.Uuid
+
+  purchaseRequest   PurchaseRequest           @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  item              InventoryItem             @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  purchaseOrderItem PurchaseOrderItem?        @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
+  /// SERVICE (vulkanisir): ban yang diminta dikirim ke vendor
+  tires             PurchaseRequestItemTire[]
+
+  @@unique([purchaseRequestId, itemId])
+  @@index([purchaseOrderItemId])
+  @@index([itemId])
+  @@map("purchase_request_items")
+}
+
+model PurchaseRequestItemTire {
+  id                    String @id @default(uuid()) @db.Uuid
+  purchaseRequestItemId String @map("purchase_request_item_id") @db.Uuid
+  tireId                String @map("tire_id") @db.Uuid
+
+  purchaseRequestItem PurchaseRequestItem @relation(fields: [purchaseRequestItemId], references: [id], onDelete: Cascade)
+  tire                Tire                @relation(fields: [tireId], references: [id], onDelete: Restrict)
+
+  @@unique([purchaseRequestItemId, tireId])
+  @@index([tireId])
+  @@map("purchase_request_item_tires")
+}
+
 model PurchaseOrder {
   id                    String              @id @default(uuid()) @db.Uuid
   /// PO-YYYYMM-0001, generated on create
@@ -1154,6 +1236,8 @@ model PurchaseOrderItem {
   receiptItems  GoodsReceiptItem[]
   /// SERVICE (vulkanisir): ban yang dikirim ke vendor pada baris ini
   tires         PurchaseOrderItemTire[]
+  /// Baris permintaan gudang yang dipenuhi oleh baris PO ini
+  requestItems  PurchaseRequestItem[]
 
   @@unique([purchaseOrderId, itemId])
   @@index([itemId])

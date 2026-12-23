@@ -1,7 +1,7 @@
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { seedInventory } from '../prisma/inventory-seed.js';
-import { UserRole, UserStatus } from '../src/generated/prisma/enums.js';
+import { UserRole } from '../src/generated/prisma/enums.js';
 import {
   createTestApp,
   createUser,
@@ -21,6 +21,20 @@ interface Line {
   listPrice: string | null;
   netUnitPrice: string | null;
   priceListPrice: { netPrice: string } | null;
+  requests: Array<{ id: string; requestNumber: string }>;
+}
+interface Request {
+  id: string;
+  requestNumber: string;
+  status: string;
+  statusReason: string | null;
+  items: Array<{
+    id: string;
+    item: { id: string };
+    quantity: number;
+    notes: string | null;
+    order: { poNumber: string } | null;
+  }>;
 }
 interface Order {
   id: string;
@@ -184,7 +198,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
     expect(stored?.bankAccountNumber).toBe('1234567890');
 
     // a retread vendor cannot receive a sparepart PO
-    const wrong = await as(UserRole.WAREHOUSE_HEAD)
+    const wrong = await as(UserRole.FINANCE)
       .post('/purchase-orders', {
         supplierId: id,
         requestedDeliveryDate: isoDay(3),
@@ -315,48 +329,107 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
     expect(JSON.stringify(res.body.data)).not.toContain('netPrice');
   });
 
-  it('the warehouse drafts and submits a PO; only Finance & Admin see prices', async () => {
+  it('the warehouse requests, Purchasing turns the request into a PO', async () => {
+    const request = {
+      neededDate: isoDay(3),
+      notes: 'Servis berkala bulan ini',
+      items: [
+        {
+          itemId: items.get('OIL-ENGINE-15W40'),
+          quantity: 209,
+          notes: 'Oli 1 drum',
+        },
+        { itemId: items.get('FLT-OIL-ENGINE'), quantity: 10 },
+      ],
+    };
+    const gudang = as(UserRole.WAREHOUSE_ADMIN);
+    const purchasing = as(UserRole.FINANCE);
+    await purchasing.post('/purchase-requests', request).expect(403);
+    await gudang
+      .post('/purchase-requests', { ...request, neededDate: isoDay(-1) })
+      .expect(422);
+    const pr = (await gudang.post('/purchase-requests', request).expect(201))
+      .body.data as Request;
+    expect(pr.status).toBe('DRAFT');
+    expect(pr.requestNumber).toMatch(/^PR-\d{6}-0001$/);
+    // a draft stays with the warehouse; staff send it without the head
+    await purchasing.get(`/purchase-requests/${pr.id}`).expect(404);
+    await gudang.post(`/purchase-requests/${pr.id}/submit`, {}).expect(201);
+    const inbox = (
+      await purchasing.get('/purchase-requests?status=SUBMITTED').expect(200)
+    ).body.data as Request[];
+    expect(inbox.map((row) => row.id)).toContain(pr.id);
+
+    const lineOf = (code: string) =>
+      pr.items.find((line) => line.item.id === items.get(code));
+    const oilLine = lineOf('OIL-ENGINE-15W40');
+    const filterLine = lineOf('FLT-OIL-ENGINE');
     const draft = {
       supplierId: supplier,
       requestedDeliveryDate: isoDay(3),
       deliveryAddress: 'Gudang Pool',
-      items: [
-        { itemId: items.get('OIL-ENGINE-15W40'), quantity: 209 },
-        { itemId: items.get('FLT-OIL-ENGINE'), quantity: 10 },
-      ],
+      items: pr.items.map((line) => ({
+        itemId: line.item.id,
+        quantity: line.quantity,
+        requestItemIds: [line.id],
+      })),
     };
-    await as(UserRole.FINANCE).post('/purchase-orders', draft).expect(403);
-    await as(UserRole.WAREHOUSE_ADMIN)
+    // only Purchasing makes POs now
+    await gudang.post('/purchase-orders', draft).expect(403);
+    await purchasing
       .post('/purchase-orders', { ...draft, requestedDeliveryDate: isoDay(-1) })
       .expect(422);
-    const created = await as(UserRole.WAREHOUSE_ADMIN)
+    await purchasing
+      .post('/purchase-orders', {
+        ...draft,
+        // the oil line cannot fill the filter request
+        items: [
+          {
+            itemId: items.get('OIL-ENGINE-15W40'),
+            quantity: 209,
+            requestItemIds: [filterLine?.id],
+          },
+        ],
+      })
+      .expect(422);
+    const created = await purchasing
       .post('/purchase-orders', draft)
       .expect(201);
     order = created.body.data as Order;
     expect(order).toMatchObject({ status: 'DRAFT', totals: null });
     expect(order.poNumber).toMatch(/^PO-\d{6}-0001$/);
+    expect(
+      order.items.every(
+        (l) => l.requests[0]?.requestNumber === pr.requestNumber,
+      ),
+    ).toBe(true);
+    // a request line goes on one PO only
+    await purchasing.post('/purchase-orders', draft).expect(409);
+    const ordered = (
+      await gudang.get(`/purchase-requests/${pr.id}`).expect(200)
+    ).body.data as Request;
+    expect(ordered.status).toBe('ORDERED');
+    expect(ordered.items.map((l) => l.order?.poNumber)).toEqual([
+      order.poNumber,
+      order.poNumber,
+    ]);
+    expect(oilLine?.notes).toBe('Oli 1 drum');
+    await gudang
+      .post(`/purchase-requests/${pr.id}/cancel`, { reason: 'Batal' })
+      .expect(409);
+    await purchasing
+      .post(`/purchase-requests/${pr.id}/reject`, { reason: 'Batal' })
+      .expect(409);
 
-    await as(UserRole.WAREHOUSE_ADMIN)
-      .post(`/purchase-orders/${order.id}/submit`, {})
-      .expect(403);
-    // without an active Kepala Gudang the staff may submit
-    const setHead = (status: UserStatus) =>
-      ctx.prisma.user.updateMany({
-        where: { role: UserRole.WAREHOUSE_HEAD },
-        data: { status },
-      });
-    await setHead(UserStatus.INACTIVE);
-    await as(UserRole.WAREHOUSE_ADMIN)
+    await gudang.post(`/purchase-orders/${order.id}/submit`, {}).expect(403);
+    await purchasing
       .post(`/purchase-orders/${order.id}/submit`, {})
       .expect(201);
-    await setHead(UserStatus.ACTIVE);
-    const heads = await as(UserRole.WAREHOUSE_ADMIN)
-      .get('/users/division-heads')
-      .expect(200);
-    expect(heads.body.data).toHaveLength(3);
-    await as(UserRole.WAREHOUSE_HEAD)
+    await purchasing
       .post(`/purchase-orders/${order.id}/submit`, {})
       .expect(409);
+    const heads = await gudang.get('/users/division-heads').expect(200);
+    expect(heads.body.data).toHaveLength(3);
 
     const forFinance = (
       await as(UserRole.FINANCE).get(`/purchase-orders/${order.id}`).expect(200)
@@ -429,7 +502,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
       isLate: false,
       daysToDelivery: 3,
       totals: { grandTotal: '10841370.00' },
-      createdByRole: 'WAREHOUSE_ADMIN',
+      createdByRole: 'FINANCE',
       approvedByRole: 'FINANCE_HEAD',
     });
     expect(order.approvedByName).toBeTruthy();
@@ -673,6 +746,86 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
     await as(UserRole.FINANCE_HEAD).get('/audit-logs').expect(403);
   });
 
+  it('a cancelled PO hands the request back; Purchasing may reject it, logged on the request', async () => {
+    const gudang = as(UserRole.WAREHOUSE_ADMIN);
+    const purchasing = as(UserRole.FINANCE);
+    const filter = items.get('FLT-OIL-ENGINE') ?? '';
+    const pr = (
+      await gudang
+        .post('/purchase-requests', {
+          neededDate: isoDay(5),
+          items: [{ itemId: filter, quantity: 4, notes: 'Stok servis' }],
+        })
+        .expect(201)
+    ).body.data as Request;
+    await gudang.post(`/purchase-requests/${pr.id}/submit`, {}).expect(201);
+    const po = (
+      await purchasing
+        .post('/purchase-orders', {
+          supplierId: supplier,
+          requestedDeliveryDate: isoDay(5),
+          items: [
+            { itemId: filter, quantity: 4, requestItemIds: [pr.items[0].id] },
+          ],
+        })
+        .expect(201)
+    ).body.data as Order;
+    await purchasing
+      .post(`/purchase-orders/${po.id}/cancel`, { reason: 'Salah supplier' })
+      .expect(201);
+    const back = (await gudang.get(`/purchase-requests/${pr.id}`).expect(200))
+      .body.data as Request;
+    expect(back.status).toBe('SUBMITTED');
+    expect(back.items[0].order).toBeNull();
+
+    await gudang
+      .post(`/purchase-requests/${pr.id}/reject`, { reason: 'x' })
+      .expect(403);
+    await purchasing
+      .post(`/purchase-requests/${pr.id}/reject`, { reason: '' })
+      .expect(422);
+    const rejected = (
+      await purchasing
+        .post(`/purchase-requests/${pr.id}/reject`, {
+          reason: 'Stok filter masih cukup',
+        })
+        .expect(201)
+    ).body.data as Request;
+    expect(rejected).toMatchObject({
+      status: 'REJECTED',
+      statusReason: 'Stok filter masih cukup',
+    });
+    // the warehouse fixes it (back to draft) or cancels it
+    const fixed = (
+      await gudang
+        .patch(`/purchase-requests/${pr.id}`, {
+          items: [{ itemId: filter, quantity: 2 }],
+        })
+        .expect(200)
+    ).body.data as Request;
+    expect(fixed).toMatchObject({ status: 'DRAFT', statusReason: null });
+    await gudang
+      .post(`/purchase-requests/${pr.id}/cancel`, { reason: 'Tidak jadi' })
+      .expect(201);
+
+    const logs = (
+      await as(UserRole.VIEWER)
+        .get(`/audit-logs?search=${pr.requestNumber}&limit=100`)
+        .expect(200)
+    ).body.data as Array<{ action: string; actorRole: string }>;
+    expect(logs.map((log) => `${log.action} ${log.actorRole}`)).toEqual(
+      expect.arrayContaining([
+        'purchase_request.create WAREHOUSE_ADMIN',
+        'purchase_request.submit WAREHOUSE_ADMIN',
+        'purchase_request.order FINANCE',
+        'purchase_request.release FINANCE',
+        'purchase_request.reject FINANCE',
+        'purchase_request.update WAREHOUSE_ADMIN',
+        'purchase_request.cancel WAREHOUSE_ADMIN',
+      ]),
+    );
+  });
+
   // ---------------------------------------------------------------- tires through a PO
 
   describe('tires through a PO, retread as a service PO, AFKIR sale by Finance', () => {
@@ -685,9 +838,9 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
       listPrice: string,
       pricing: Record<string, unknown> = {},
     ): Promise<Order> => {
-      const gudang = as(UserRole.WAREHOUSE_ADMIN);
+      const purchasing = as(UserRole.FINANCE);
       const draft = (
-        await gudang
+        await purchasing
           .post('/purchase-orders', {
             supplierId: supplier,
             requestedDeliveryDate: isoDay(2),
@@ -695,7 +848,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
           })
           .expect(201)
       ).body.data as Order;
-      await as(UserRole.WAREHOUSE_HEAD)
+      await purchasing
         .post(`/purchase-orders/${draft.id}/submit`, {})
         .expect(201);
       return (
@@ -793,21 +946,23 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
         requestedDeliveryDate: isoDay(2),
         items: lines,
       });
-      const warehouse = as(UserRole.WAREHOUSE_HEAD);
-      await warehouse.post('/purchase-orders', draft([tire, part])).expect(422);
+      const purchasing = as(UserRole.FINANCE);
+      await purchasing
+        .post('/purchase-orders', draft([tire, part]))
+        .expect(422);
       const po = (
-        await warehouse.post('/purchase-orders', draft([tire])).expect(201)
+        await purchasing.post('/purchase-orders', draft([tire])).expect(201)
       ).body.data as Order;
-      await warehouse
+      await purchasing
         .patch(`/purchase-orders/${po.id}`, { items: [tire, part] })
         .expect(422);
-      await warehouse
+      await purchasing
         .post(`/purchase-orders/${po.id}/cancel`, { reason: 'Uji satu jenis' })
         .expect(201);
     });
 
     it('registers each received tire by serial number at the PO price', async () => {
-      await as(UserRole.WAREHOUSE_ADMIN)
+      await as(UserRole.FINANCE)
         .post('/purchase-orders', {
           supplierId: supplier,
           requestedDeliveryDate: isoDay(2),
@@ -892,7 +1047,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
       const tb1 = tireIds.get('TB-001') ?? '';
       const retread = items.get('SVC-RETREAD') ?? '';
       // a new tire that was never used has nothing to retread
-      await as(UserRole.WAREHOUSE_ADMIN)
+      await as(UserRole.FINANCE)
         .post('/purchase-orders', {
           supplierId: supplier,
           requestedDeliveryDate: isoDay(2),
@@ -906,7 +1061,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
       await mechanic
         .post(`/tires/${tb1}/unmount`, { destination: 'RETREAD' })
         .expect(200);
-      await as(UserRole.WAREHOUSE_ADMIN)
+      await as(UserRole.FINANCE)
         .post('/purchase-orders', {
           supplierId: supplier,
           requestedDeliveryDate: isoDay(2),
@@ -949,7 +1104,6 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
     });
 
     it('takes used tires straight from the warehouse, priced per batch; a cancelled PO returns them', async () => {
-      const gudang = as(UserRole.WAREHOUSE_ADMIN);
       const retread = items.get('SVC-RETREAD') ?? '';
       const brand = await ctx.prisma.tireBrand.findFirstOrThrow({
         where: { name: 'Bridgestone' },
@@ -1010,7 +1164,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
 
       // a batch price is for retread services, and never a price-list price
       const draft = (
-        await gudang
+        await as(UserRole.FINANCE)
           .post('/purchase-orders', {
             supplierId: supplier,
             requestedDeliveryDate: isoDay(2),
@@ -1018,7 +1172,7 @@ describe('Service visits & purchasing PO → DO → invoice → payment (e2e)', 
           })
           .expect(201)
       ).body.data as Order;
-      await as(UserRole.WAREHOUSE_HEAD)
+      await as(UserRole.FINANCE)
         .post(`/purchase-orders/${draft.id}/submit`, {})
         .expect(201);
       await as(UserRole.FINANCE_HEAD)

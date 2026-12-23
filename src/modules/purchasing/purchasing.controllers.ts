@@ -36,6 +36,13 @@ import {
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto.js';
 import {
+  CreatePurchaseRequestDto,
+  ListPurchaseRequestsQueryDto,
+  PurchaseRequestReasonDto,
+  PurchaseRequestResponseDto,
+  UpdatePurchaseRequestDto,
+} from './dto/purchase-request.dto.js';
+import {
   PurchaseRecapDto,
   PurchaseRecapQueryDto,
   PurchaseSuggestionDto,
@@ -51,17 +58,137 @@ import {
 } from './dto/supplier-invoice.dto.js';
 import { GoodsReceiptsService } from './goods-receipts.service.js';
 import { PurchaseOrdersService } from './purchase-orders.service.js';
+import { PurchaseRequestsService } from './purchase-requests.service.js';
 import { PurchasingReportsService } from './purchasing-reports.service.js';
 import {
   FINANCE_HEAD_ROLES,
   FINANCE_READ_ROLES,
   FINANCE_ROLES,
   PURCHASE_READ_ROLES,
+  PURCHASING_ROLES,
   WAREHOUSE_ROLES,
 } from './purchasing.roles.js';
 import { SupplierInvoicesService } from './supplier-invoices.service.js';
 
 const ip = (request: Request): string | null => request.ip ?? null;
+
+@ApiTags('Purchasing')
+@ApiBearerAuth()
+@Controller('purchase-requests')
+export class PurchaseRequestsController {
+  private readonly requests: PurchaseRequestsService;
+
+  constructor(requests: PurchaseRequestsService) {
+    this.requests = requests;
+  }
+
+  @Get()
+  @Roles(...PURCHASE_READ_ROLES)
+  @ResponseMessage('Data permintaan pembelian berhasil diambil')
+  @ApiOperation({
+    summary: 'Daftar permintaan pembelian dari gudang',
+    description: 'Draft hanya terlihat oleh gudang & Admin.',
+  })
+  @ApiOkResponse({ type: [PurchaseRequestResponseDto] })
+  list(
+    @Query() query: ListPurchaseRequestsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<Paginated<PurchaseRequestResponseDto>> {
+    return this.requests.list(query, user);
+  }
+
+  @Get(':id')
+  @Roles(...PURCHASE_READ_ROLES)
+  @ResponseMessage('Data permintaan pembelian berhasil diambil')
+  @ApiOperation({ summary: 'Detail permintaan + PO tiap baris' })
+  @ApiOkResponse({ type: PurchaseRequestResponseDto })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.findOne(id, user);
+  }
+
+  @Post()
+  @Roles(...WAREHOUSE_ROLES)
+  @ResponseMessage('Draft permintaan pembelian berhasil dibuat')
+  @ApiOperation({
+    summary:
+      'Gudang: buat draft permintaan (barang & jumlah, tanpa supplier & harga)',
+  })
+  @ApiCreatedResponse({ type: PurchaseRequestResponseDto })
+  create(
+    @Body() dto: CreatePurchaseRequestDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.create(dto, actor, ip(req));
+  }
+
+  @Patch(':id')
+  @Roles(...WAREHOUSE_ROLES)
+  @ResponseMessage('Draft permintaan pembelian berhasil diperbarui')
+  @ApiOperation({
+    summary:
+      'Gudang: ubah draft / permintaan yang ditolak (kembali menjadi draft)',
+  })
+  @ApiOkResponse({ type: PurchaseRequestResponseDto })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePurchaseRequestDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.update(id, dto, actor, ip(req));
+  }
+
+  @Post(':id/submit')
+  @Roles(...WAREHOUSE_ROLES)
+  @ResponseMessage('Permintaan dikirim ke Purchasing')
+  @ApiOperation({ summary: 'Gudang: kirim draft ke Purchasing' })
+  @ApiCreatedResponse({ type: PurchaseRequestResponseDto })
+  submit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.submit(id, actor, ip(req));
+  }
+
+  @Post(':id/cancel')
+  @Roles(...WAREHOUSE_ROLES)
+  @ResponseMessage('Permintaan pembelian dibatalkan')
+  @ApiOperation({
+    summary:
+      'Gudang: batalkan draft / terkirim / ditolak, selama belum ada yang di-PO',
+  })
+  @ApiCreatedResponse({ type: PurchaseRequestResponseDto })
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PurchaseRequestReasonDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.cancel(id, dto, actor, ip(req));
+  }
+
+  @Post(':id/reject')
+  @Roles(...PURCHASING_ROLES)
+  @ResponseMessage('Permintaan pembelian ditolak')
+  @ApiOperation({
+    summary:
+      'Purchasing: tolak dengan alasan, selama belum ada yang di-PO; gudang bisa memperbaiki',
+  })
+  @ApiCreatedResponse({ type: PurchaseRequestResponseDto })
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PurchaseRequestReasonDto,
+    @CurrentUser() actor: AuthUser,
+    @Req() req: Request,
+  ): Promise<PurchaseRequestResponseDto> {
+    return this.requests.reject(id, dto, actor, ip(req));
+  }
+}
 
 @ApiTags('Purchasing')
 @ApiBearerAuth()
@@ -104,9 +231,12 @@ export class PurchaseOrdersController {
   }
 
   @Post()
-  @Roles(...WAREHOUSE_ROLES)
+  @Roles(...PURCHASING_ROLES)
   @ResponseMessage('Draft PO berhasil dibuat')
-  @ApiOperation({ summary: 'Gudang: buat draft PO (tanpa harga)' })
+  @ApiOperation({
+    summary:
+      'Purchasing: buat draft PO (tanpa harga), biasanya dari baris permintaan gudang (requestItemIds)',
+  })
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
   create(
     @Body() dto: CreatePurchaseOrderDto,
@@ -117,10 +247,10 @@ export class PurchaseOrdersController {
   }
 
   @Patch(':id')
-  @Roles(...WAREHOUSE_ROLES)
+  @Roles(...PURCHASING_ROLES)
   @ResponseMessage('Draft PO berhasil diperbarui')
   @ApiOperation({
-    summary: 'Gudang: ubah draft / PO yang ditolak (kembali menjadi draft)',
+    summary: 'Purchasing: ubah draft / PO yang ditolak (kembali menjadi draft)',
   })
   @ApiOkResponse({ type: PurchaseOrderResponseDto })
   update(
@@ -133,9 +263,11 @@ export class PurchaseOrdersController {
   }
 
   @Post(':id/submit')
-  @Roles(...WAREHOUSE_ROLES)
-  @ResponseMessage('PO diajukan ke Finance')
-  @ApiOperation({ summary: 'Gudang: ajukan draft ke Finance untuk disetujui' })
+  @Roles(...PURCHASING_ROLES)
+  @ResponseMessage('PO diajukan ke Kepala Finance')
+  @ApiOperation({
+    summary: 'Purchasing: ajukan draft ke Kepala Finance untuk disetujui',
+  })
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
   submit(
     @Param('id', ParseUUIDPipe) id: string,
@@ -146,11 +278,11 @@ export class PurchaseOrdersController {
   }
 
   @Post(':id/cancel')
-  @Roles(...WAREHOUSE_ROLES, ...FINANCE_HEAD_ROLES)
+  @Roles(...PURCHASING_ROLES)
   @ResponseMessage('PO dibatalkan')
   @ApiOperation({
     summary:
-      'Batalkan PO. Gudang: draft / diajukan / ditolak. Finance: diajukan / disetujui (belum ada barang)',
+      'Batalkan PO; baris permintaan gudang kembali ke Purchasing. Purchasing: draft / diajukan / ditolak. Kepala Finance: juga disetujui (belum ada barang)',
   })
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
   cancel(
@@ -182,7 +314,7 @@ export class PurchaseOrdersController {
   @Roles(...FINANCE_HEAD_ROLES)
   @ResponseMessage('PO ditolak')
   @ApiOperation({
-    summary: 'Finance: tolak dengan alasan; gudang bisa merevisi',
+    summary: 'Kepala Finance: tolak dengan alasan; Purchasing bisa merevisi',
   })
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
   reject(

@@ -14,6 +14,7 @@ const TARGETS = Prisma.sql`
   UNION ALL SELECT 'service_record', r.id, p.name
     FROM service_records r JOIN service_plans p ON p.id = r.service_plan_id
   UNION ALL SELECT 'supplier', id, name FROM suppliers
+  UNION ALL SELECT 'purchase_request', id, request_number FROM purchase_requests
   UNION ALL SELECT 'purchase_order', id, po_number FROM purchase_orders
   UNION ALL SELECT 'supplier_invoice', id, invoice_number FROM supplier_invoices
   UNION ALL SELECT 'user', id, name FROM users
