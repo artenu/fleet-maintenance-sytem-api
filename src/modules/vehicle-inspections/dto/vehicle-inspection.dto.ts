@@ -27,6 +27,7 @@ import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js'
 import { IsDateOnly } from '../../../common/validators/is-date-only.decorator.js';
 import { trimString } from '../../../common/utils/transforms.js';
 import { AttachmentResponseDto } from '../../attachments/dto/attachment.dto.js';
+import { BAP_CHECKLIST } from '../bap-checklist.js';
 import {
   InspectionSection,
   ItemCondition,
@@ -177,11 +178,11 @@ export class CreateVehicleInspectionDto {
 
   @ApiPropertyOptional({
     type: [InspectionItemDto],
-    description: 'Boleh sebagian saat DRAFT; wajib lengkap 62 item saat submit',
+    description: `Boleh sebagian saat DRAFT; wajib lengkap ${BAP_CHECKLIST.length} item saat submit`,
   })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(62)
+  @ArrayMaxSize(BAP_CHECKLIST.length)
   @ValidateNested({ each: true })
   @Type(() => InspectionItemDto)
   items?: InspectionItemDto[];
@@ -210,6 +211,34 @@ export class UpdateVehicleInspectionDto extends IntersectionType(
   PartialType(OmitType(CreateVehicleInspectionDto, ['vehicleId'] as const)),
   ExpectedVersionDto,
 ) {}
+
+/** Why a submitted BAP was changed or deleted: shown in its activity log. */
+export class BapReasonDto {
+  @ApiProperty({ example: 'Salah input kondisi lampu rem' })
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty({ message: 'Alasan wajib diisi' })
+  @MaxLength(500)
+  reason: string;
+}
+
+export class ReviseVehicleInspectionDto extends IntersectionType(
+  UpdateVehicleInspectionDto,
+  BapReasonDto,
+) {}
+
+/** Removing a photo/document: a reason is required once the BAP is no longer a draft. */
+export class RemoveBapAttachmentDto {
+  @ApiPropertyOptional({
+    example: 'Foto buram, diganti foto baru',
+    description: 'Wajib jika BAP sudah SUBMITTED/APPROVED',
+  })
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
 
 export class ListVehicleInspectionsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ format: 'uuid' })
@@ -315,11 +344,68 @@ export class VehicleInspectionResponseDto {
   attachments: AttachmentResponseDto[];
   @ApiProperty({ type: [InspectionItemResponseDto] })
   items: InspectionItemResponseDto[];
-  @ApiProperty({ example: 62 }) totalChecklistItems: number;
+  @ApiProperty({ example: BAP_CHECKLIST.length }) totalChecklistItems: number;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   submittedAt: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt: Date;
+}
+
+export class BapChangeDto {
+  @ApiProperty({ example: 'items.light-brake.condition' }) field: string;
+  @ApiProperty({ example: 'Lampu Rem · Kondisi' }) label: string;
+  @ApiProperty({
+    nullable: true,
+    oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
+    example: 'B',
+  })
+  before: string | number | boolean | null;
+  @ApiProperty({
+    nullable: true,
+    oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
+    example: 'RB',
+  })
+  after: string | number | boolean | null;
+}
+
+/** One entry of a BAP's history: who did what, when, and why. */
+export class BapActivityDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({
+    example: 'bap.revise',
+    description:
+      'bap.create · bap.update · bap.submit · bap.approve · bap.revise · bap.attachment_remove · bap.void · bap.delete_draft',
+  })
+  action: string;
+  @ApiProperty({ nullable: true, type: String, example: 'Eko Wahyudi' })
+  actorName: string | null;
+  @ApiProperty({ nullable: true, type: String, example: 'MECHANIC' })
+  actorRole: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
+  @ApiProperty({ nullable: true, type: String }) reason: string | null;
+  @ApiProperty({
+    nullable: true,
+    enum: VehicleInspectionStatus,
+    enumName: 'VehicleInspectionStatus',
+  })
+  statusBefore: VehicleInspectionStatus | null;
+  @ApiProperty({
+    nullable: true,
+    enum: VehicleInspectionStatus,
+    enumName: 'VehicleInspectionStatus',
+  })
+  statusAfter: VehicleInspectionStatus | null;
+  @ApiProperty({ type: [BapChangeDto] }) changes: BapChangeDto[];
+  @ApiProperty({
+    type: [String],
+    description: 'Nama file lampiran yang ditambahkan',
+  })
+  attachmentsAdded: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Nama file lampiran yang dihapus',
+  })
+  attachmentsRemoved: string[];
 }
 
 /** Slim "latest BAP" for the fleet dashboard (no items / attachments). */

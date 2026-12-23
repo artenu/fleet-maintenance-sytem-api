@@ -27,14 +27,14 @@ const allGood = (): Array<{
   }));
 
 describe('BAP rules', () => {
-  it('has the PT ALN checklist: 12 tools/documents + 50 components with unique codes', () => {
-    expect(BAP_CHECKLIST).toHaveLength(62);
+  it('has the PT ALN checklist: 14 tools/documents + 50 components with unique codes', () => {
+    expect(BAP_CHECKLIST).toHaveLength(64);
     expect(
       BAP_CHECKLIST.filter(
         (i) => i.section === InspectionSection.TOOLS_DOCUMENTS,
       ),
-    ).toHaveLength(12);
-    expect(new Set(BAP_CHECKLIST.map((i) => i.code)).size).toBe(62);
+    ).toHaveLength(14);
+    expect(new Set(BAP_CHECKLIST.map((i) => i.code)).size).toBe(64);
   });
 
   it('allows B/R/H/T for tools and B/RM/RB/H for components', () => {

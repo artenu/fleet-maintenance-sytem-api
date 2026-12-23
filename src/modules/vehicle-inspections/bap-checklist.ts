@@ -8,7 +8,7 @@ export interface ChecklistItem {
   section: InspectionSection;
 }
 
-/** 12 tools & documents + 50 physical components = 62 items. */
+/** 14 tools & documents (KIR for head and chassis) + 50 physical components = 64 items. */
 export const BAP_CHECKLIST: readonly ChecklistItem[] = [
   {
     code: 'doc-stnk',
@@ -17,12 +17,22 @@ export const BAP_CHECKLIST: readonly ChecklistItem[] = [
   },
   {
     code: 'doc-kir-card',
-    label: 'Kartu Uji Berkala (KIR)',
+    label: 'Kartu Uji Berkala (KIR) Head',
     section: InspectionSection.TOOLS_DOCUMENTS,
   },
   {
     code: 'doc-kir-paper',
-    label: 'Kertas Hasil Uji KIR',
+    label: 'Kertas Hasil Uji KIR Head',
+    section: InspectionSection.TOOLS_DOCUMENTS,
+  },
+  {
+    code: 'doc-chassis-kir-card',
+    label: 'Kartu Uji Berkala (KIR) Sasis',
+    section: InspectionSection.TOOLS_DOCUMENTS,
+  },
+  {
+    code: 'doc-chassis-kir-paper',
+    label: 'Kertas Hasil Uji KIR Sasis',
     section: InspectionSection.TOOLS_DOCUMENTS,
   },
   {

@@ -157,7 +157,7 @@ export class AuditBapDto {
   status: VehicleInspectionStatus;
   @ApiProperty({ description: 'Item checklist yang sudah diisi' })
   filledItemCount: number;
-  @ApiProperty({ example: 62 }) totalItemCount: number;
+  @ApiProperty({ example: 64 }) totalItemCount: number;
 }
 
 export class AuditVehicleRefDto {
